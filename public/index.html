@@ -1742,6 +1742,22 @@
   .order-card-amt { font-size:13px; font-weight:700; color:var(--accent); white-space:nowrap; }
   .order-card-prod { font-size:13px; color:var(--muted); margin-top:4px; white-space:pre-line; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .order-card-note { font-size:12px; color:var(--muted-light); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item-box { border:1px solid var(--input-border); border-radius:12px; padding:10px; margin-bottom:8px; background: color-mix(in srgb, var(--input-bg) 60%, transparent); position:relative; }
+  .item-name-input { width:100%; box-sizing:border-box; }
+  .item-nums { display:flex; align-items:center; gap:6px; margin-top:8px; }
+  .item-nums .item-qty { width:62px; flex:0 0 62px; box-sizing:border-box; text-align:center; }
+  .item-nums .item-times { color:var(--muted); font-size:13px; }
+  .item-nums .amount-wrap { flex:1 1 auto; min-width:0; }
+  .item-nums .item-price { width:100%; min-width:0; box-sizing:border-box; }
+  .item-sub { font-size:13px; font-weight:700; color:var(--accent); white-space:nowrap; min-width:64px; text-align:right; }
+  .item-remove { background:none; border:none; color:var(--muted-light); cursor:pointer; padding:4px; display:flex; border-radius:6px; }
+  .item-remove:hover { color:var(--accent); }
+  .item-add-btn { width:100%; padding:9px 0; border-radius:10px; border:1px dashed var(--input-border); background:none; color:var(--muted); font-size:13px; font-family:inherit; cursor:pointer; margin-top:2px; }
+  .item-add-btn:hover { color:var(--accent); border-color:var(--accent); }
+  .order-total-row { display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:10px; border-top:1px dashed var(--input-border); font-size:14px; font-weight:700; }
+  .order-total-row .order-total-val { color:var(--accent); }
+  .legacy-ref { font-size:12px; color:var(--muted); background:var(--input-bg); border:1px dashed var(--input-border); border-radius:10px; padding:8px 10px; margin-bottom:8px; white-space:pre-line; }
+  .legacy-switch-btn { background:none; border:none; color:var(--accent); font-size:12px; font-family:inherit; cursor:pointer; padding:4px 0; text-decoration:underline; }
   .order-done-btn {
     width:100%; margin-top:12px; padding:10px 0; border-radius:12px; border:none;
     background:var(--accent); color:#fff; font-size:14px; font-weight:600; font-family:inherit; cursor:pointer;
@@ -3588,6 +3604,16 @@ const I18N = {
     removePurchaseLabel: "删除这笔记录",
     noPurchasesHint: "还没有订单",
     orderDoneLabel: "完成",
+    itemNameLabel: "产品名字",
+    itemNamePlaceholder: "例如 Nutrilite Omega 3",
+    itemQtyLabel: "数量",
+    itemPriceLabel: "单价",
+    addItemLabel: "+ 添加产品",
+    discountLabel: "折扣(选填)",
+    orderTotalLabel: "订单总额",
+    legacySwitchLabel: "改用新格式(产品/数量/单价)",
+    legacyRefLabel: "原来的内容:",
+    removeItemLabel: "删除这个产品",
     orderEmptyLabel: "(空白订单)",
     orderCountSummary: (count, total) => `${count} 笔订单 · RM${total}`,
     purchasesSummary: (count, total) => `🛍 ${count} 笔订单 · 共 RM${total}`,
@@ -3924,6 +3950,16 @@ const I18N = {
     removePurchaseLabel: "Remove this record",
     noPurchasesHint: "No purchases recorded yet",
     orderDoneLabel: "Done",
+    itemNameLabel: "Product name",
+    itemNamePlaceholder: "e.g. Nutrilite Omega 3",
+    itemQtyLabel: "Qty",
+    itemPriceLabel: "Unit price",
+    addItemLabel: "+ Add product",
+    discountLabel: "Discount (optional)",
+    orderTotalLabel: "Order total",
+    legacySwitchLabel: "Switch to new format (product / qty / price)",
+    legacyRefLabel: "Original text:",
+    removeItemLabel: "Remove this product",
     orderEmptyLabel: "(empty order)",
     orderCountSummary: (count, total) => `${count} order${count === 1 ? "" : "s"} · RM${total}`,
     purchasesSummary: (count, total) => `🛍 ${count} purchase${count === 1 ? "" : "s"} · RM${total} total`,
@@ -4474,6 +4510,26 @@ function computeBusinessSourceBreakdown(customers, dateFrom, dateTo) {
         if (!p.date || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return;
         if (dateFrom && p.date < dateFrom) return;
         if (dateTo && p.date > dateTo) return;
+      }
+      if (Array.isArray(p.items) && p.items.length > 0) {
+        const parts = p.items.map(it => {
+          const q = parseFloat(it.qty);
+          return { name: it.name || "", amt: (isNaN(q) ? 1 : q) * parsePurchaseAmount(it.price) };
+        }).filter(x => x.amt > 0);
+        const sum = parts.reduce((a, x) => a + x.amt, 0);
+        if (sum > 0) {
+          const disc = Math.min(parsePurchaseAmount(p.discount), sum);
+          const factor = (sum - disc) / sum;
+          parts.forEach(x => {
+            const amt = x.amt * factor;
+            if (NUTRITION_KEYWORD_REGEX.test(x.name)) nutrilite += amt;
+            else if (ARTISTRY_KEYWORD_REGEX.test(x.name)) artistry += amt;
+            else if (ESPRING_KEYWORD_REGEX.test(x.name) || ATMOSPHERE_KEYWORD_REGEX.test(x.name)) homeTech += amt;
+            else other += amt;
+          });
+          total += sum - disc;
+          return;
+        }
       }
       const product = p.product || "";
       const lines = product.split("\n").map(l => l.trim()).filter(Boolean);
@@ -7266,16 +7322,81 @@ function setRejectionReasonValue(val) {
   }
 }
 
+let purchaseItemKeyCounter = 0;
+
+function fmtMoney(n) {
+  n = Math.round((n || 0) * 100) / 100;
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+function itemLineTotal(it) {
+  const q = parseFloat(it.qty);
+  return (isNaN(q) ? 1 : q) * parsePurchaseAmount(it.price);
+}
+function rowItemsSum(row) {
+  return (row.items || []).reduce((sum, it) => sum + itemLineTotal(it), 0);
+}
+function rowNetTotal(row) {
+  return Math.max(0, rowItemsSum(row) - parsePurchaseAmount(row.discount));
+}
+function rowProductText(row) {
+  return (row.items || [])
+    .filter(it => (it.name || "").trim() || (it.price || "").toString().trim())
+    .map(it => {
+      const name = (it.name || "").trim();
+      const q = parseFloat(it.qty);
+      const qty = isNaN(q) ? 1 : q;
+      const line = itemLineTotal(it);
+      return `${name} RM${fmtMoney(line)} (${qty} × RM${fmtMoney(parsePurchaseAmount(it.price))})`.trim();
+    }).join("\n");
+}
+
+// 以前输入过的产品单价:产品名(小写) -> { name, price, date },取日期最新的一笔
+function buildKnownProductPrices() {
+  const map = {};
+  (Array.isArray(customers) ? customers : []).forEach(c => {
+    (Array.isArray(c.purchases) ? c.purchases : []).forEach(p => {
+      (Array.isArray(p.items) ? p.items : []).forEach(it => {
+        const name = (it.name || "").trim();
+        const price = (it.price || "").toString().trim();
+        if (!name || !price) return;
+        const key = name.toLowerCase();
+        const d = p.date || "";
+        if (!map[key] || d >= map[key].date) map[key] = { name, price, date: d };
+      });
+    });
+  });
+  return map;
+}
+let knownProductPrices = {};
+
+function blankItem() {
+  purchaseItemKeyCounter += 1;
+  return { k: purchaseItemKeyCounter, name: "", qty: 1, price: "", auto: false };
+}
+
 function syncPurchaseRowsFromDOM() {
   purchaseRows.forEach(row => {
     const dateEl = document.getElementById(`p-date-${row.key}`);
-    const productEl = document.getElementById(`p-product-${row.key}`);
-    const amountEl = document.getElementById(`p-amount-${row.key}`);
     const noteEl = document.getElementById(`p-note-${row.key}`);
     if (dateEl) row.date = dateEl.value;
-    if (productEl) row.product = productEl.value;
-    if (amountEl) row.amount = amountEl.value;
     if (noteEl) row.note = noteEl.value;
+    if (row.legacy) {
+      const productEl = document.getElementById(`p-product-${row.key}`);
+      const amountEl = document.getElementById(`p-amount-${row.key}`);
+      if (productEl) row.product = productEl.value;
+      if (amountEl) row.amount = amountEl.value;
+    } else {
+      const discEl = document.getElementById(`p-discount-${row.key}`);
+      if (discEl) row.discount = discEl.value;
+      (row.items || []).forEach(it => {
+        const n = document.getElementById(`i-name-${row.key}-${it.k}`);
+        const q = document.getElementById(`i-qty-${row.key}-${it.k}`);
+        const pr = document.getElementById(`i-price-${row.key}-${it.k}`);
+        if (n) it.name = n.value;
+        if (q) it.qty = q.value;
+        if (pr) it.price = pr.value;
+      });
+    }
   });
 }
 
@@ -7286,27 +7407,37 @@ function formatOrderDate(d) {
   return `${parseInt(m[3], 10)} ${mon} ${m[1]}`;
 }
 
+function rowDisplayAmount(row) {
+  if (row.legacy) return String(row.amount || "").trim();
+  return rowItemsSum(row) > 0 ? fmtMoney(rowNetTotal(row)) : "";
+}
+function rowDisplayProduct(row) {
+  return row.legacy ? (row.product || "").trim() : rowProductText(row);
+}
+
 function renderPurchaseRows() {
   if (!purchasesList) return;
   syncPurchaseRowsFromDOM();
   const s = t();
   const summaryEl = document.getElementById("orderSummary");
-  const filled = purchaseRows.filter(r => r.date || r.product || r.amount || r.note);
+  const filled = purchaseRows.filter(r => r.date || rowDisplayProduct(r) || rowDisplayAmount(r) || r.note);
   if (summaryEl) {
     if (filled.length === 0) summaryEl.textContent = "";
     else {
-      const total = filled.reduce((sum, r) => sum + parsePurchaseAmount(r.amount), 0);
-      summaryEl.textContent = s.orderCountSummary(filled.length, Number.isInteger(total) ? String(total) : total.toFixed(2));
+      const total = filled.reduce((sum, r) => sum + parsePurchaseAmount(rowDisplayAmount(r)), 0);
+      summaryEl.textContent = s.orderCountSummary(filled.length, fmtMoney(total));
     }
   }
   if (purchaseRows.length === 0) {
     purchasesList.innerHTML = `<p class="no-purchases-hint">${s.noPurchasesHint}</p>`;
     return;
   }
-  purchasesList.innerHTML = purchaseRows.map(row => {
+  knownProductPrices = buildKnownProductPrices();
+  const dl = `<datalist id="knownProductNames">${Object.values(knownProductPrices).map(k => `<option value="${escapeAttr(k.name)}"></option>`).join("")}</datalist>`;
+  purchasesList.innerHTML = dl + purchaseRows.map(row => {
     if (!row.expanded) {
-      const amt = String(row.amount || "").trim();
-      const prod = (row.product || "").trim();
+      const amt = rowDisplayAmount(row);
+      const prod = rowDisplayProduct(row);
       const note = (row.note || "").trim();
       const empty = !row.date && !prod && !amt && !note;
       return `
@@ -7319,11 +7450,18 @@ function renderPurchaseRows() {
       ${note ? `<div class="order-card-note">${escapeHtml(note)}</div>` : ""}
     </button>`;
     }
-    return `
-    <div class="purchase-row" data-key="${row.key}">
+    const removeBtn = `
       <button type="button" class="purchase-remove" onclick="removePurchaseRow(${row.key})" aria-label="${s.removePurchaseLabel}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
-      </button>
+      </button>`;
+    const noteBlock = `
+      <label class="field-label">${s.purchaseNoteLabel}</label>
+      <textarea class="purchase-note-textarea" id="p-note-${row.key}" placeholder="${escapeAttr(s.purchaseNotePlaceholder)}">${escapeHtml(row.note)}</textarea>
+      <button type="button" class="order-done-btn" onclick="collapsePurchaseRow(${row.key})">${s.orderDoneLabel}</button>`;
+    if (row.legacy) {
+      return `
+    <div class="purchase-row" data-key="${row.key}">
+      ${removeBtn}
       <div class="two-col">
         <div>
           <label class="field-label" style="margin-top:0;">${s.purchaseDateLabel}</label>
@@ -7339,11 +7477,113 @@ function renderPurchaseRows() {
       </div>
       <label class="field-label">${s.purchaseProductLabel}</label>
       <textarea class="product-textarea" id="p-product-${row.key}" placeholder="${escapeAttr(s.productPlaceholder)}">${escapeHtml(row.product)}</textarea>
-      <label class="field-label">${s.purchaseNoteLabel}</label>
-      <textarea class="purchase-note-textarea" id="p-note-${row.key}" placeholder="${escapeAttr(s.purchaseNotePlaceholder)}">${escapeHtml(row.note)}</textarea>
-      <button type="button" class="order-done-btn" onclick="collapsePurchaseRow(${row.key})">${s.orderDoneLabel}</button>
+      <button type="button" class="legacy-switch-btn" onclick="switchRowToNewFormat(${row.key})">${s.legacySwitchLabel}</button>
+      ${noteBlock}
+    </div>`;
+    }
+    const itemsHtml = (row.items || []).map(it => `
+        <div class="item-box" data-item="${it.k}">
+          <input type="text" class="item-name-input" id="i-name-${row.key}-${it.k}" list="knownProductNames" placeholder="${escapeAttr(s.itemNamePlaceholder)}" value="${escapeAttr(it.name)}" data-row="${row.key}" data-item="${it.k}" autocomplete="off" />
+          <div class="item-nums">
+            <input type="text" inputmode="decimal" class="item-qty" id="i-qty-${row.key}-${it.k}" value="${escapeAttr(it.qty)}" aria-label="${escapeAttr(s.itemQtyLabel)}" data-row="${row.key}" data-item="${it.k}" />
+            <span class="item-times">×</span>
+            <div class="amount-wrap">
+              <span class="rm-prefix">RM</span>
+              <input type="text" inputmode="decimal" class="item-price" id="i-price-${row.key}-${it.k}" value="${escapeAttr(it.price)}" placeholder="${escapeAttr(s.itemPriceLabel)}" data-row="${row.key}" data-item="${it.k}" />
+            </div>
+            <span class="item-sub" id="i-sub-${row.key}-${it.k}">RM${fmtMoney(itemLineTotal(it))}</span>
+            <button type="button" class="item-remove" onclick="removeOrderItem(${row.key},${it.k})" aria-label="${escapeAttr(s.removeItemLabel)}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>`).join("");
+    return `
+    <div class="purchase-row" data-key="${row.key}">
+      ${removeBtn}
+      <label class="field-label" style="margin-top:0;">${s.purchaseDateLabel}</label>
+      <input type="date" id="p-date-${row.key}" value="${escapeAttr(row.date)}" />
+      <label class="field-label">${s.purchaseProductLabel}</label>
+      ${row.legacyText ? `<div class="legacy-ref">${escapeHtml(s.legacyRefLabel)}\n${escapeHtml(row.legacyText)}</div>` : ""}
+      ${itemsHtml}
+      <button type="button" class="item-add-btn" onclick="addOrderItem(${row.key})">${s.addItemLabel}</button>
+      <label class="field-label">${s.discountLabel}</label>
+      <div class="amount-wrap">
+        <span class="rm-prefix">RM</span>
+        <input type="text" inputmode="decimal" id="p-discount-${row.key}" value="${escapeAttr(row.discount || "")}" placeholder="0" data-row="${row.key}" />
+      </div>
+      <div class="order-total-row"><span>${s.orderTotalLabel}</span><span class="order-total-val" id="p-total-${row.key}">RM${fmtMoney(rowNetTotal(row))}</span></div>
+      ${noteBlock}
     </div>`;
   }).join("");
+}
+
+function updateRowLiveTotals(rowKey) {
+  syncPurchaseRowsFromDOM();
+  const row = purchaseRows.find(r => r.key === rowKey);
+  if (!row || row.legacy) return;
+  (row.items || []).forEach(it => {
+    const el = document.getElementById(`i-sub-${row.key}-${it.k}`);
+    if (el) el.textContent = "RM" + fmtMoney(itemLineTotal(it));
+  });
+  const tot = document.getElementById(`p-total-${row.key}`);
+  if (tot) tot.textContent = "RM" + fmtMoney(rowNetTotal(row));
+  const summaryEl = document.getElementById("orderSummary");
+  if (summaryEl) {
+    const filled = purchaseRows.filter(r => r.date || rowDisplayProduct(r) || rowDisplayAmount(r) || r.note);
+    const total = filled.reduce((sum, r) => sum + parsePurchaseAmount(rowDisplayAmount(r)), 0);
+    summaryEl.textContent = filled.length ? t().orderCountSummary(filled.length, fmtMoney(total)) : "";
+  }
+}
+
+if (purchasesList) {
+  purchasesList.addEventListener("input", (e) => {
+    const el = e.target;
+    const rowKey = parseInt(el.getAttribute("data-row"), 10);
+    if (isNaN(rowKey)) return;
+    const row = purchaseRows.find(r => r.key === rowKey);
+    if (!row || row.legacy) return;
+    const itemKey = parseInt(el.getAttribute("data-item"), 10);
+    const it = (row.items || []).find(x => x.k === itemKey);
+    if (it && el.classList.contains("item-name-input")) {
+      // 产品名字打完(或从建议选中)后,如果以前输入过这个产品的价钱,自动填入;价钱栏是空的或上一次也是自动填的才会填,不会覆盖你自己打的
+      const known = knownProductPrices[el.value.trim().toLowerCase()];
+      const priceEl = document.getElementById(`i-price-${rowKey}-${itemKey}`);
+      if (known && priceEl && (!priceEl.value.trim() || it.auto)) {
+        priceEl.value = known.price;
+        it.auto = true;
+      }
+    } else if (it && el.classList.contains("item-price")) {
+      it.auto = false;
+    }
+    updateRowLiveTotals(rowKey);
+  });
+}
+
+function addOrderItem(rowKey) {
+  syncPurchaseRowsFromDOM();
+  const row = purchaseRows.find(r => r.key === rowKey);
+  if (!row) return;
+  row.items.push(blankItem());
+  renderPurchaseRows();
+}
+function removeOrderItem(rowKey, itemKey) {
+  syncPurchaseRowsFromDOM();
+  const row = purchaseRows.find(r => r.key === rowKey);
+  if (!row) return;
+  row.items = row.items.filter(it => it.k !== itemKey);
+  if (row.items.length === 0) row.items.push(blankItem());
+  renderPurchaseRows();
+}
+function switchRowToNewFormat(rowKey) {
+  syncPurchaseRowsFromDOM();
+  const row = purchaseRows.find(r => r.key === rowKey);
+  if (!row) return;
+  const ref = [(row.product || "").trim(), row.amount ? `RM${String(row.amount).trim()}` : ""].filter(Boolean).join("\n");
+  row.legacy = false;
+  row.legacyText = ref;
+  row.items = [blankItem()];
+  row.discount = "";
+  renderPurchaseRows();
 }
 
 function expandPurchaseRow(key) {
@@ -7372,8 +7612,11 @@ function addPurchaseRow(initial) {
   purchaseRows.unshift({
     key: purchaseKeyCounter,
     date: initial.date || todayISO(),
-    product: initial.product || "",
-    amount: initial.amount || "",
+    legacy: false,
+    items: [blankItem()],
+    discount: "",
+    product: "",
+    amount: "",
     note: initial.note || "",
     expanded: true,
   });
@@ -7427,7 +7670,14 @@ function openEditModal(id) {
   document.getElementById("lastMeetingInput").value = c.lastMeeting || "";
   purchaseRows = (Array.isArray(c.purchases) ? c.purchases : []).map(p => {
     purchaseKeyCounter += 1;
-    return { key: purchaseKeyCounter, date: p.date || "", product: p.product || "", amount: p.amount || "", note: p.note || "", expanded: false };
+    const hasItems = Array.isArray(p.items) && p.items.length > 0;
+    return {
+      key: purchaseKeyCounter, date: p.date || "", product: p.product || "", amount: p.amount || "", note: p.note || "",
+      legacy: !hasItems,
+      items: hasItems ? p.items.map(it => { purchaseItemKeyCounter += 1; return { k: purchaseItemKeyCounter, name: it.name || "", qty: it.qty === undefined ? 1 : it.qty, price: it.price || "", auto: false }; }) : [],
+      discount: p.discount || "",
+      expanded: false,
+    };
   }).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   renderPurchaseRows();
   setGender(c.gender || "");
@@ -7473,7 +7723,24 @@ async function saveCustomer() {
 
   syncPurchaseRowsFromDOM();
   const purchases = purchaseRows
-    .map(r => ({ date: r.date.trim(), product: r.product.trim(), amount: r.amount.trim(), note: r.note.trim() }))
+    .map(r => {
+      if (r.legacy) {
+        return { date: (r.date || "").trim(), product: (r.product || "").trim(), amount: (r.amount || "").trim(), note: (r.note || "").trim(), items: [], discount: "" };
+      }
+      const items = (r.items || [])
+        .map(it => ({ name: (it.name || "").trim(), qty: (() => { const q = parseFloat(it.qty); return isNaN(q) ? 1 : q; })(), price: String(it.price || "").trim() }))
+        .filter(it => it.name || it.price);
+      const clean = { ...r, items };
+      const sum = rowItemsSum(clean);
+      return {
+        date: (r.date || "").trim(),
+        product: rowProductText(clean),
+        amount: sum > 0 ? fmtMoney(rowNetTotal(clean)) : "",
+        note: (r.note || "").trim(),
+        items,
+        discount: String(r.discount || "").trim(),
+      };
+    })
     .filter(p => p.date || p.product || p.amount || p.note);
 
   const payload = { name, date, phone, gender: selectedGender, purchases, notes, category: selectedCategory, lastMeeting, sawDemo: selectedSawDemo, preference };
