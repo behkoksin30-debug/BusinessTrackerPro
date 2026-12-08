@@ -1759,6 +1759,15 @@
   .order-total-row .order-total-val { color:var(--accent); }
   .legacy-ref { font-size:12px; color:var(--muted); background:var(--input-bg); border:1px dashed var(--input-border); border-radius:10px; padding:8px 10px; margin-bottom:8px; white-space:pre-line; }
   .legacy-switch-btn { background:none; border:none; color:var(--accent); font-size:12px; font-family:inherit; cursor:pointer; padding:4px 0; text-decoration:underline; }
+  .order-actions { display:flex; gap:10px; margin-top:12px; }
+  .order-actions .order-done-btn { margin-top:0; flex:1; width:auto; }
+  .receipt-btn { flex:0 0 auto; padding:10px 14px; border-radius:12px; border:1px solid var(--accent); background:none; color:var(--accent); font-size:14px; font-weight:600; font-family:inherit; cursor:pointer; }
+  .history-receipt-btn { margin-top:8px; padding:6px 12px; border-radius:10px; border:1px solid var(--accent); background:none; color:var(--accent); font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; }
+  .rcpt-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:99999; display:flex; align-items:flex-end; justify-content:center; }
+  .rcpt-sheet { width:100%; max-width:480px; background:var(--card-bg, #fff); color:var(--text); border-radius:20px 20px 0 0; padding:18px 18px 24px; }
+  .rcpt-sheet h4 { margin:0 0 12px; font-size:15px; text-align:center; }
+  .rcpt-sheet button { display:block; width:100%; padding:13px 0; margin-bottom:8px; border-radius:12px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--text); font-size:15px; font-weight:600; font-family:inherit; cursor:pointer; }
+  .rcpt-sheet button.rcpt-cancel { border:none; background:none; color:var(--muted); font-weight:500; margin-bottom:0; }
   .order-done-btn {
     width:100%; margin-top:12px; padding:10px 0; border-radius:12px; border:none;
     background:var(--accent); color:#fff; font-size:14px; font-weight:600; font-family:inherit; cursor:pointer;
@@ -3605,6 +3614,12 @@ const I18N = {
     removePurchaseLabel: "删除这笔记录",
     noPurchasesHint: "还没有订单",
     orderDoneLabel: "完成",
+    receiptBtnLabel: "Receipt",
+    receiptChooseTitle: "导出收据",
+    receiptTextOpt: "💬 文字(发到 WhatsApp)",
+    receiptImageOpt: "🖼 图片",
+    receiptCancel: "取消",
+    receiptImageFail: "图片生成失败,请重试",
     itemNameLabel: "产品名字",
     itemNamePlaceholder: "例如 Nutrilite Omega 3",
     itemQtyLabel: "数量",
@@ -3952,6 +3967,12 @@ const I18N = {
     removePurchaseLabel: "Remove this record",
     noPurchasesHint: "No purchases recorded yet",
     orderDoneLabel: "Done",
+    receiptBtnLabel: "Receipt",
+    receiptChooseTitle: "Export receipt",
+    receiptTextOpt: "💬 Text (send via WhatsApp)",
+    receiptImageOpt: "🖼 Image",
+    receiptCancel: "Cancel",
+    receiptImageFail: "Could not create the image, please try again",
     itemNameLabel: "Product name",
     itemNamePlaceholder: "e.g. Nutrilite Omega 3",
     itemQtyLabel: "Qty",
@@ -7205,7 +7226,7 @@ function openDetailModal(id) {
   if (purchases.length === 0) {
     historyList.innerHTML = `<p class="no-purchases-hint">${s.noHistoryHint}</p>`;
   } else {
-    const sortedPurchases = [...purchases].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const sortedPurchases = purchases.map((pp, idx) => ({ ...pp, __idx: idx })).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     historyList.innerHTML = sortedPurchases.map(p => {
       const dateLabel = p.date ? (() => {
         const [y, m, d] = p.date.split("-").map(Number);
@@ -7217,6 +7238,7 @@ function openDetailModal(id) {
           ${p.product ? `<p class="history-product">${escapeHtml(p.product)}</p>` : ""}
           ${p.amount ? `<p class="history-amount">RM${escapeHtml(p.amount)}</p>` : ""}
           ${p.note ? `<p class="history-note">${escapeHtml(p.note)}</p>` : ""}
+          <button type="button" class="history-receipt-btn" onclick="openReceiptChoice({source:'saved',customerId:'${escapeAttr(String(c.id))}',index:${p.__idx}})">${s.receiptBtnLabel}</button>
         </div>`;
     }).join("");
   }
@@ -7460,7 +7482,10 @@ function renderPurchaseRows() {
     const noteBlock = `
       <label class="field-label">${s.purchaseNoteLabel}</label>
       <textarea class="purchase-note-textarea" id="p-note-${row.key}" placeholder="${escapeAttr(s.purchaseNotePlaceholder)}">${escapeHtml(row.note)}</textarea>
-      <button type="button" class="order-done-btn" onclick="collapsePurchaseRow(${row.key})">${s.orderDoneLabel}</button>`;
+      <div class="order-actions">
+        <button type="button" class="receipt-btn" onclick="openReceiptChoice({source:'row',key:${row.key}})">${s.receiptBtnLabel}</button>
+        <button type="button" class="order-done-btn" onclick="collapsePurchaseRow(${row.key})">${s.orderDoneLabel}</button>
+      </div>`;
     if (row.legacy) {
       return `
     <div class="purchase-row" data-key="${row.key}">
@@ -7624,6 +7649,192 @@ function addPurchaseRow(initial) {
     expanded: true,
   });
   renderPurchaseRows();
+}
+
+
+/* ============================================================
+   Receipt 收据导出(文字发 WhatsApp / 图片分享)
+   ============================================================ */
+function receiptTitle() {
+  const dd = (typeof dashboardData !== "undefined" && dashboardData) ? dashboardData : {};
+  return ((dd.appTitle || "").trim()) || (t().title || "Biz Tracker");
+}
+
+function buildReceiptData(name, phone, date, rowLike) {
+  const r = { name: (name || "").trim(), phone: (phone || "").trim(), date: date || "", items: [], legacyLines: [], discount: 0, total: 0 };
+  const items = Array.isArray(rowLike.items) ? rowLike.items.filter(it => (it.name || "").trim() || String(it.price || "").trim()) : [];
+  if (!rowLike.legacy && items.length > 0) {
+    r.items = items.map(it => {
+      const q = parseFloat(it.qty);
+      const qty = isNaN(q) ? 1 : q;
+      const price = parsePurchaseAmount(it.price);
+      return { name: (it.name || "").trim(), qty, price, line: qty * price };
+    });
+    const sum = r.items.reduce((a, x) => a + x.line, 0);
+    r.discount = Math.min(parsePurchaseAmount(rowLike.discount), sum);
+    r.total = Math.max(0, sum - r.discount);
+  } else {
+    r.legacyLines = (rowLike.product || "").split("\n").map(l => l.trim()).filter(Boolean);
+    r.total = parsePurchaseAmount(rowLike.amount);
+  }
+  return r;
+}
+
+function receiptFromSource(src) {
+  if (src.source === "row") {
+    syncPurchaseRowsFromDOM();
+    const row = purchaseRows.find(r => r.key === src.key);
+    if (!row) return null;
+    return buildReceiptData(nameInput.value, phoneInput.value, row.date, row);
+  }
+  const c = customers.find(x => String(x.id) === String(src.customerId));
+  const p = c && Array.isArray(c.purchases) ? c.purchases[src.index] : null;
+  if (!c || !p) return null;
+  return buildReceiptData(c.name, c.phone, p.date, { ...p, legacy: !(Array.isArray(p.items) && p.items.length > 0) });
+}
+
+function receiptText(r) {
+  const lines = [`🧾 *Receipt*`, `*${r.name || ""}*`.replace("**", ""), r.date ? formatOrderDate(r.date) : "", ""];
+  if (r.items.length) {
+    r.items.forEach(x => {
+      lines.push(x.name);
+      lines.push(`${x.qty} × RM${fmtMoney(x.price)} = RM${fmtMoney(x.line)}`);
+    });
+  } else {
+    r.legacyLines.forEach(l => lines.push(l));
+  }
+  lines.push("");
+  if (r.discount > 0) lines.push(`Discount: -RM${fmtMoney(r.discount)}`);
+  lines.push(`*Total: RM${fmtMoney(r.total)}*`);
+  return lines.filter((l, i) => !(l === "" && i === 0)).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+function whatsappNumber(phone) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("0")) d = "60" + d.slice(1);
+  return d;
+}
+
+function sendReceiptText(r) {
+  const num = whatsappNumber(r.phone);
+  const url = `https://wa.me/${num}?text=${encodeURIComponent(receiptText(r))}`;
+  window.open(url, "_blank");
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const out = [];
+  String(text || "").split("\n").forEach(par => {
+    let line = "";
+    for (const ch of Array.from(par)) {
+      if (ctx.measureText(line + ch).width > maxWidth && line) {
+        const sp = line.lastIndexOf(" ");
+        if (ch !== " " && sp > 0) { out.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; }
+        else { out.push(line); line = ch === " " ? "" : ch; }
+      } else line += ch;
+    }
+    out.push(line);
+  });
+  return out;
+}
+
+function drawReceiptCanvas(r) {
+  const accent = (getComputedStyle(document.documentElement).getPropertyValue("--accent") || "").trim() || "#C4635A";
+  const W = 420, PAD = 28, SC = 2;
+  const font = `"Inter","Segoe UI","Noto Sans SC","PingFang SC",sans-serif`;
+  const measure = document.createElement("canvas").getContext("2d");
+  const colQty = W - PAD - 128, colPrice = W - PAD - 66, colSub = W - PAD;
+  const nameW = (r.items.length ? colQty - 16 - PAD : W - PAD * 2);
+  measure.font = `14px ${font}`;
+  const rows = r.items.length
+    ? r.items.map(x => ({ lines: wrapCanvasText(measure, x.name, nameW), x }))
+    : r.legacyLines.map(l => ({ lines: wrapCanvasText(measure, l, nameW), x: null }));
+  const rowsH = rows.reduce((a, row) => a + Math.max(1, row.lines.length) * 20 + 14, 0);
+  const H = 28 + 30 + 22 + 36 + 26 + (r.items.length ? 26 : 8) + rowsH + 22 + (r.discount > 0 ? 28 : 0) + 44 + 8;
+  const cv = document.createElement("canvas");
+  cv.width = W * SC; cv.height = H * SC;
+  const ctx = cv.getContext("2d");
+  ctx.scale(SC, SC);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = "alphabetic";
+  let y = 28 + 24;
+  ctx.textAlign = "center"; ctx.fillStyle = accent; ctx.font = `800 22px ${font}`;
+  ctx.fillText(receiptTitle(), W / 2, y);
+  y += 22; ctx.fillStyle = "#888"; ctx.font = `12px ${font}`; ctx.fillText("RECEIPT", W / 2, y);
+  y += 16;
+  const dash = () => { ctx.strokeStyle = "#d8d8d8"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke(); ctx.setLineDash([]); };
+  dash();
+  y += 28;
+  ctx.textAlign = "left"; ctx.fillStyle = "#2b2230"; ctx.font = `700 14px ${font}`;
+  ctx.fillText(r.name || "", PAD, y);
+  ctx.textAlign = "right"; ctx.fillStyle = "#888"; ctx.font = `13px ${font}`;
+  ctx.fillText(r.date ? formatOrderDate(r.date) : "", W - PAD, y);
+  y += 28;
+  if (r.items.length) {
+    ctx.fillStyle = "#999"; ctx.font = `11px ${font}`;
+    ctx.textAlign = "left"; ctx.fillText("Product", PAD, y);
+    ctx.textAlign = "center"; ctx.fillText("Qty", colQty, y);
+    ctx.textAlign = "right"; ctx.fillText("Price", colPrice, y); ctx.fillText("Subtotal", colSub, y);
+    y += 8;
+  }
+  rows.forEach(row => {
+    y += 20;
+    ctx.fillStyle = "#2b2230"; ctx.font = `14px ${font}`; ctx.textAlign = "left";
+    row.lines.forEach((ln, i) => ctx.fillText(ln, PAD, y + i * 20));
+    if (row.x) {
+      ctx.textAlign = "center"; ctx.fillText(String(row.x.qty), colQty, y);
+      ctx.textAlign = "right"; ctx.fillText(fmtMoney(row.x.price), colPrice, y); ctx.fillText(fmtMoney(row.x.line), colSub, y);
+    }
+    y += (Math.max(1, row.lines.length) - 1) * 20 + 14;
+  });
+  y += 4; dash(); y += 24;
+  if (r.discount > 0) {
+    ctx.fillStyle = "#888"; ctx.font = `13px ${font}`; ctx.textAlign = "left"; ctx.fillText("Discount", PAD, y);
+    ctx.textAlign = "right"; ctx.fillText(`-RM${fmtMoney(r.discount)}`, W - PAD, y);
+    y += 28;
+  }
+  ctx.fillStyle = "#2b2230"; ctx.font = `800 18px ${font}`; ctx.textAlign = "left"; ctx.fillText("Total", PAD, y + 6);
+  ctx.fillStyle = accent; ctx.textAlign = "right"; ctx.fillText(`RM${fmtMoney(r.total)}`, W - PAD, y + 6);
+  return cv;
+}
+
+async function sendReceiptImage(r) {
+  const s = t();
+  try {
+    const cv = drawReceiptCanvas(r);
+    const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+    if (!blob) throw new Error("no blob");
+    const file = new File([blob], `receipt-${(r.name || "customer").replace(/[^\w一-龥-]+/g, "_")}.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Receipt" }); } catch (e) { if (e && e.name !== "AbortError") throw e; }
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) {
+    alert(s.receiptImageFail);
+  }
+}
+
+function openReceiptChoice(src) {
+  const r = receiptFromSource(src);
+  if (!r) return;
+  const s = t();
+  document.querySelectorAll(".rcpt-overlay").forEach(el => el.remove());
+  const ov = document.createElement("div");
+  ov.className = "rcpt-overlay";
+  ov.innerHTML = `<div class="rcpt-sheet"><h4>${escapeHtml(s.receiptChooseTitle)}</h4>
+    <button type="button" data-act="text">${escapeHtml(s.receiptTextOpt)}</button>
+    <button type="button" data-act="image">${escapeHtml(s.receiptImageOpt)}</button>
+    <button type="button" class="rcpt-cancel" data-act="cancel">${escapeHtml(s.receiptCancel)}</button></div>`;
+  ov.addEventListener("click", (e) => {
+    const act = e.target.getAttribute && e.target.getAttribute("data-act");
+    if (e.target === ov || act === "cancel") { ov.remove(); return; }
+    if (act === "text") { ov.remove(); sendReceiptText(r); }
+    else if (act === "image") { ov.remove(); sendReceiptImage(r); }
+  });
+  document.body.appendChild(ov);
 }
 
 function removePurchaseRow(key) {
