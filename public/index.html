@@ -1722,6 +1722,30 @@
     margin-top: 4px;
   }
   .add-purchase-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .order-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .order-head .order-title { font-size:14px; font-weight:700; color:var(--text, inherit); }
+  .order-head .order-sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .order-add-btn {
+    flex-shrink:0; display:flex; align-items:center; gap:5px;
+    padding:8px 12px; border-radius:10px; border:1px solid var(--accent);
+    background:color-mix(in srgb, var(--accent) 10%, transparent);
+    color:var(--accent); font-size:13px; font-weight:600; font-family:inherit; cursor:pointer;
+  }
+  .order-card {
+    display:block; width:100%; text-align:left; font-family:inherit; cursor:pointer;
+    background: var(--input-bg); border:1px solid var(--input-border);
+    border-radius:14px; padding:12px 14px; margin-bottom:10px; color:inherit;
+  }
+  .order-card:hover { border-color: var(--accent); }
+  .order-card-top { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .order-card-date { font-size:13px; font-weight:600; }
+  .order-card-amt { font-size:13px; font-weight:700; color:var(--accent); white-space:nowrap; }
+  .order-card-prod { font-size:13px; color:var(--muted); margin-top:4px; white-space:pre-line; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .order-card-note { font-size:12px; color:var(--muted-light); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .order-done-btn {
+    width:100%; margin-top:12px; padding:10px 0; border-radius:12px; border:none;
+    background:var(--accent); color:#fff; font-size:14px; font-weight:600; font-family:inherit; cursor:pointer;
+  }
   .no-purchases-hint {
     font-size: 12px;
     color: var(--muted-light);
@@ -2417,12 +2441,17 @@
       </div>
 
       <div class="purchases-section">
-        <label class="field-label" id="purchasesFieldLabel" style="margin-top:0;">购买记录</label>
+        <div class="order-head">
+          <div>
+            <div class="order-title" id="purchasesFieldLabel">Order History</div>
+            <div class="order-sub" id="orderSummary"></div>
+          </div>
+          <button class="order-add-btn" id="addPurchaseBtn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            <span id="addPurchaseLabel">添加订单</span>
+          </button>
+        </div>
         <div id="purchasesList"></div>
-        <button class="add-purchase-btn" id="addPurchaseBtn" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-          <span id="addPurchaseLabel">添加购买记录</span>
-        </button>
       </div>
 
       <label class="field-label" id="preferenceFieldLabel">喜好</label>
@@ -3490,6 +3519,9 @@ const I18N = {
     addPurchaseLabel: "添加订单",
     removePurchaseLabel: "删除这笔记录",
     noPurchasesHint: "还没有订单",
+    orderDoneLabel: "完成",
+    orderEmptyLabel: "(空白订单)",
+    orderCountSummary: (count, total) => `${count} 笔订单 · RM${total}`,
     purchasesSummary: (count, total) => `🛍 ${count} 笔订单 · 共 RM${total}`,
     inactiveWarning: "⚠️ 已超过 2 个月未购买",
     espringReminder: "💧 Espring 滤芯该更换了(购买已满一年)",
@@ -3811,6 +3843,9 @@ const I18N = {
     addPurchaseLabel: "Add purchase record",
     removePurchaseLabel: "Remove this record",
     noPurchasesHint: "No purchases recorded yet",
+    orderDoneLabel: "Done",
+    orderEmptyLabel: "(empty order)",
+    orderCountSummary: (count, total) => `${count} order${count === 1 ? "" : "s"} · RM${total}`,
     purchasesSummary: (count, total) => `🛍 ${count} purchase${count === 1 ? "" : "s"} · RM${total} total`,
     inactiveWarning: "⚠️ No purchase in over 2 months",
     espringReminder: "💧 Espring cartridge due for replacement (1 year since purchase)",
@@ -4172,7 +4207,7 @@ function applyLanguage() {
   document.getElementById("iconUploadBtnText").textContent = s.iconUploadBtn;
   document.getElementById("iconResetBtn").textContent = s.iconResetBtn;
   updateIconBadge();
-  document.getElementById("purchasesFieldLabel").textContent = s.purchasesFieldLabel;
+  document.getElementById("purchasesFieldLabel").textContent = "Order History";
   document.getElementById("addPurchaseLabel").textContent = s.addPurchaseLabel;
   document.getElementById("notesFieldLabel").textContent = s.notesFieldLabel;
   document.getElementById("cancelLabel").textContent = s.cancelLabel;
@@ -7157,15 +7192,47 @@ function syncPurchaseRowsFromDOM() {
   });
 }
 
+function formatOrderDate(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || "");
+  if (!m) return d || "—";
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m[2], 10) - 1];
+  return `${parseInt(m[3], 10)} ${mon} ${m[1]}`;
+}
+
 function renderPurchaseRows() {
   if (!purchasesList) return;
   syncPurchaseRowsFromDOM();
   const s = t();
+  const summaryEl = document.getElementById("orderSummary");
+  const filled = purchaseRows.filter(r => r.date || r.product || r.amount || r.note);
+  if (summaryEl) {
+    if (filled.length === 0) summaryEl.textContent = "";
+    else {
+      const total = filled.reduce((sum, r) => sum + parsePurchaseAmount(r.amount), 0);
+      summaryEl.textContent = s.orderCountSummary(filled.length, Number.isInteger(total) ? String(total) : total.toFixed(2));
+    }
+  }
   if (purchaseRows.length === 0) {
     purchasesList.innerHTML = `<p class="no-purchases-hint">${s.noPurchasesHint}</p>`;
     return;
   }
-  purchasesList.innerHTML = purchaseRows.map(row => `
+  purchasesList.innerHTML = purchaseRows.map(row => {
+    if (!row.expanded) {
+      const amt = String(row.amount || "").trim();
+      const prod = (row.product || "").trim();
+      const note = (row.note || "").trim();
+      const empty = !row.date && !prod && !amt && !note;
+      return `
+    <button type="button" class="order-card" onclick="expandPurchaseRow(${row.key})">
+      <div class="order-card-top">
+        <span class="order-card-date">${empty ? escapeHtml(s.orderEmptyLabel) : escapeHtml(formatOrderDate(row.date))}</span>
+        <span class="order-card-amt">${amt ? "RM" + escapeHtml(amt) : ""}</span>
+      </div>
+      ${prod ? `<div class="order-card-prod">${escapeHtml(prod)}</div>` : ""}
+      ${note ? `<div class="order-card-note">${escapeHtml(note)}</div>` : ""}
+    </button>`;
+    }
+    return `
     <div class="purchase-row" data-key="${row.key}">
       <button type="button" class="purchase-remove" onclick="removePurchaseRow(${row.key})" aria-label="${s.removePurchaseLabel}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
@@ -7187,20 +7254,41 @@ function renderPurchaseRows() {
       <textarea class="product-textarea" id="p-product-${row.key}" placeholder="${escapeAttr(s.productPlaceholder)}">${escapeHtml(row.product)}</textarea>
       <label class="field-label">${s.purchaseNoteLabel}</label>
       <textarea class="purchase-note-textarea" id="p-note-${row.key}" placeholder="${escapeAttr(s.purchaseNotePlaceholder)}">${escapeHtml(row.note)}</textarea>
-    </div>
-  `).join("");
+      <button type="button" class="order-done-btn" onclick="collapsePurchaseRow(${row.key})">${s.orderDoneLabel}</button>
+    </div>`;
+  }).join("");
+}
+
+function expandPurchaseRow(key) {
+  syncPurchaseRowsFromDOM();
+  const r = purchaseRows.find(x => x.key === key);
+  if (r) r.expanded = true;
+  renderPurchaseRows();
+}
+
+function collapsePurchaseRow(key) {
+  syncPurchaseRowsFromDOM();
+  const r = purchaseRows.find(x => x.key === key);
+  if (r) r.expanded = false;
+  renderPurchaseRows();
+}
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function addPurchaseRow(initial) {
   initial = initial || {};
   syncPurchaseRowsFromDOM();
   purchaseKeyCounter += 1;
-  purchaseRows.push({
+  purchaseRows.unshift({
     key: purchaseKeyCounter,
-    date: initial.date || "",
+    date: initial.date || todayISO(),
     product: initial.product || "",
     amount: initial.amount || "",
     note: initial.note || "",
+    expanded: true,
   });
   renderPurchaseRows();
 }
@@ -7252,8 +7340,8 @@ function openEditModal(id) {
   document.getElementById("lastMeetingInput").value = c.lastMeeting || "";
   purchaseRows = (Array.isArray(c.purchases) ? c.purchases : []).map(p => {
     purchaseKeyCounter += 1;
-    return { key: purchaseKeyCounter, date: p.date || "", product: p.product || "", amount: p.amount || "", note: p.note || "" };
-  });
+    return { key: purchaseKeyCounter, date: p.date || "", product: p.product || "", amount: p.amount || "", note: p.note || "", expanded: false };
+  }).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   renderPurchaseRows();
   setGender(c.gender || "");
   setCategory(c.category || "new");
