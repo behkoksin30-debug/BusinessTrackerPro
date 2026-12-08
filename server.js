@@ -10,6 +10,7 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const USERS_FILE = path.join(DATA_DIR, "users.json");
 
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "60mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -136,6 +137,41 @@ app.post("/api/auth/login", (req, res) => {
   res.json({ token, username: user.username, role: user.role });
 });
 
+// 忘记密码:用服务器环境变量 RESET_CODE 重置。只能重置最上层(没有上线)的账号,不能动下线的。
+const resetAttempts = {}; // ip -> { count, first }
+app.post("/api/auth/reset-with-code", (req, res) => {
+  const RESET_CODE = process.env.RESET_CODE || "";
+  if (!RESET_CODE) {
+    return res.status(400).json({ error: "服务器还没有设置重置码(RESET_CODE)" });
+  }
+  const ip = req.ip || "unknown";
+  const now = Date.now();
+  const rec = resetAttempts[ip];
+  if (rec && now - rec.first < 15 * 60 * 1000 && rec.count >= 5) {
+    return res.status(429).json({ error: "尝试次数太多,请 15 分钟后再试" });
+  }
+  if (!rec || now - rec.first >= 15 * 60 * 1000) resetAttempts[ip] = { count: 0, first: now };
+  resetAttempts[ip].count += 1;
+
+  const { username, code, newPassword } = req.body || {};
+  if (!newPassword || newPassword.length < 4) {
+    return res.status(400).json({ error: "新密码至少 4 位" });
+  }
+  const a = Buffer.from(String(code || ""));
+  const b = Buffer.from(RESET_CODE);
+  const codeOk = a.length === b.length && crypto.timingSafeEqual(a, b);
+  const users = readUsers();
+  const idx = users.findIndex((u) => u.username === String(username || "").trim());
+  if (!codeOk || idx === -1 || users[idx].upline) {
+    return res.status(401).json({ error: "用户名或重置码不正确" });
+  }
+  const salt = generateSalt();
+  users[idx] = { ...users[idx], salt, passwordHash: hashPassword(newPassword, salt) };
+  writeUsers(users);
+  delete resetAttempts[ip];
+  res.json({ success: true });
+});
+
 // 确认目前登录状态(前端刷新页面时用来检查 token 还有没有效)
 app.get("/api/auth/me", authMiddleware, (req, res) => {
   res.json({ username: req.user.username, role: req.user.role });
@@ -247,6 +283,28 @@ app.post("/api/auth/downlines", authMiddleware, (req, res) => {
   users.push(newUser);
   writeUsers(users);
   res.status(201).json({ username: newUser.username, createdAt: newUser.createdAt });
+});
+
+// 帮下线重置密码(只有上线能用,而且只能重置自己开的下线;看不到旧密码)
+app.post("/api/auth/downlines/:username/reset-password", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({ error: "没有权限" });
+  }
+  const { newPassword } = req.body || {};
+  if (!newPassword || newPassword.length < 4) {
+    return res.status(400).json({ error: "新密码至少 4 位" });
+  }
+  const users = readUsers();
+  const idx = users.findIndex((u) => u.username === req.params.username);
+  if (idx === -1 || users[idx].upline !== req.user.username) {
+    return res.status(404).json({ error: "未找到该下线账号" });
+  }
+  const salt = generateSalt();
+  users[idx] = { ...users[idx], salt, passwordHash: hashPassword(newPassword, salt) };
+  writeUsers(users);
+  // 让他旧的登录状态失效
+  Object.keys(sessions).forEach((tk) => { if (sessions[tk] === users[idx].username) delete sessions[tk]; });
+  res.json({ success: true });
 });
 
 // 删除一个下线账号(只有管理员/上线能用,而且只能删自己开的)
