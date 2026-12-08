@@ -1745,11 +1745,12 @@
   .item-box { border:1px solid var(--input-border); border-radius:12px; padding:10px; margin-bottom:8px; background: color-mix(in srgb, var(--input-bg) 60%, transparent); position:relative; }
   .item-name-input { width:100%; box-sizing:border-box; }
   .item-nums { display:flex; align-items:center; gap:6px; margin-top:8px; }
-  .item-nums .item-qty { width:62px; flex:0 0 62px; box-sizing:border-box; text-align:center; }
+  .item-nums .item-qty { width:56px; flex:0 0 56px; box-sizing:border-box; text-align:center; padding-left:6px; padding-right:6px; }
   .item-nums .item-times { color:var(--muted); font-size:13px; }
-  .item-nums .amount-wrap { flex:1 1 auto; min-width:0; }
-  .item-nums .item-price { width:100%; min-width:0; box-sizing:border-box; }
-  .item-sub { font-size:13px; font-weight:700; color:var(--accent); white-space:nowrap; min-width:64px; text-align:right; }
+  .item-nums .amount-wrap { flex:1 1 0; min-width:0; }
+  .item-nums .item-price { flex:1 1 0; width:100%; min-width:0; box-sizing:border-box; }
+  .item-subline { display:flex; justify-content:flex-end; align-items:center; gap:6px; margin-top:6px; font-size:12px; color:var(--muted); }
+  .item-sub { font-size:14px; font-weight:700; color:var(--accent); white-space:nowrap; }
   .item-remove { background:none; border:none; color:var(--muted-light); cursor:pointer; padding:4px; display:flex; border-radius:6px; }
   .item-remove:hover { color:var(--accent); }
   .item-add-btn { width:100%; padding:9px 0; border-radius:10px; border:1px dashed var(--input-border); background:none; color:var(--muted); font-size:13px; font-family:inherit; cursor:pointer; margin-top:2px; }
@@ -3607,6 +3608,7 @@ const I18N = {
     itemNameLabel: "产品名字",
     itemNamePlaceholder: "例如 Nutrilite Omega 3",
     itemQtyLabel: "数量",
+    itemSubtotalLabel: "小计",
     itemPriceLabel: "单价",
     addItemLabel: "+ 添加产品",
     discountLabel: "折扣(选填)",
@@ -3953,6 +3955,7 @@ const I18N = {
     itemNameLabel: "Product name",
     itemNamePlaceholder: "e.g. Nutrilite Omega 3",
     itemQtyLabel: "Qty",
+    itemSubtotalLabel: "Subtotal",
     itemPriceLabel: "Unit price",
     addItemLabel: "+ Add product",
     discountLabel: "Discount (optional)",
@@ -7491,11 +7494,11 @@ function renderPurchaseRows() {
               <span class="rm-prefix">RM</span>
               <input type="text" inputmode="decimal" class="item-price" id="i-price-${row.key}-${it.k}" value="${escapeAttr(it.price)}" placeholder="${escapeAttr(s.itemPriceLabel)}" data-row="${row.key}" data-item="${it.k}" />
             </div>
-            <span class="item-sub" id="i-sub-${row.key}-${it.k}">RM${fmtMoney(itemLineTotal(it))}</span>
             <button type="button" class="item-remove" onclick="removeOrderItem(${row.key},${it.k})" aria-label="${escapeAttr(s.removeItemLabel)}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg>
             </button>
           </div>
+          <div class="item-subline"><span>${escapeHtml(s.itemSubtotalLabel)}</span><span class="item-sub" id="i-sub-${row.key}-${it.k}">RM${fmtMoney(itemLineTotal(it))}</span></div>
         </div>`).join("");
     return `
     <div class="purchase-row" data-key="${row.key}">
