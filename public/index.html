@@ -1904,6 +1904,19 @@
         <label class="field-label" id="authLoginPasswordLabel">密码</label>
         <input id="loginPasswordInput" type="password" autocomplete="current-password" />
         <button class="primary-btn auth-submit-btn" id="loginSubmitBtn" type="button"><span id="authLoginSubmitLabel">登录</span></button>
+        <p style="text-align:center;margin-top:14px;"><a href="#" id="forgotPasswordLink" style="font-size:13px;color:var(--muted);">忘记密码?</a></p>
+      </div>
+
+      <div id="authResetForm" style="display:none;">
+        <p class="modal-title" id="authResetTitle" style="text-align:center;">重置密码</p>
+        <label class="field-label" id="resetUsernameLabel" style="margin-top:0;">用户名</label>
+        <input id="resetUsernameInput" type="text" autocomplete="username" />
+        <label class="field-label" id="resetCodeLabel">重置码</label>
+        <input id="resetCodeInput" type="password" autocomplete="off" />
+        <label class="field-label" id="resetNewPasswordLabel">新密码</label>
+        <input id="resetNewPasswordInput" type="password" autocomplete="new-password" />
+        <button class="primary-btn auth-submit-btn" id="resetSubmitBtn" type="button"><span id="resetSubmitLabel">重置密码</span></button>
+        <p style="text-align:center;margin-top:14px;"><a href="#" id="backToLoginLink" style="font-size:13px;color:var(--muted);">返回登录</a></p>
       </div>
 
       <p class="error-msg" id="authErrorMsg" style="display:none;"></p>
@@ -3200,6 +3213,39 @@ async function submitLogin() {
 
 document.getElementById("setupSubmitBtn").addEventListener("click", submitSetup);
 document.getElementById("loginSubmitBtn").addEventListener("click", submitLogin);
+
+function showResetForm(show) {
+  document.getElementById("authLoginForm").style.display = show ? "none" : "block";
+  document.getElementById("authResetForm").style.display = show ? "block" : "none";
+  hideAuthError();
+}
+document.getElementById("forgotPasswordLink").addEventListener("click", (e) => { e.preventDefault(); showResetForm(true); });
+document.getElementById("backToLoginLink").addEventListener("click", (e) => { e.preventDefault(); showResetForm(false); });
+document.getElementById("resetSubmitBtn").addEventListener("click", async () => {
+  const s = t();
+  const username = document.getElementById("resetUsernameInput").value.trim();
+  const code = document.getElementById("resetCodeInput").value;
+  const newPassword = document.getElementById("resetNewPasswordInput").value;
+  hideAuthError();
+  if (!username || !code || !newPassword) { showAuthError(s.resetFillAll); return; }
+  try {
+    const res = await fetch("/api/auth/reset-with-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, code, newPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) { showAuthError(data.error || "重置失败"); return; }
+    document.getElementById("resetCodeInput").value = "";
+    document.getElementById("resetNewPasswordInput").value = "";
+    document.getElementById("loginUsernameInput").value = username;
+    document.getElementById("loginPasswordInput").value = "";
+    showResetForm(false);
+    alert(s.resetDoneMsg);
+  } catch (e) {
+    showAuthError("网络错误,请重试");
+  }
+});
 [document.getElementById("setupUsernameInput"), document.getElementById("setupPasswordInput")].forEach(el => {
   el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submitSetup(); } });
 });
@@ -3398,6 +3444,18 @@ const I18N = {
     authLoginSubtitleText: "请输入你的账号密码",
     authLoginPasswordLabel: "密码",
     authLoginSubmitLabel: "登录",
+    forgotPasswordLabel: "忘记密码?",
+    resetTitle: "重置密码",
+    resetUsernameLabel: "用户名",
+    resetCodeLabel: "重置码",
+    resetNewPasswordLabel: "新密码(至少 4 位)",
+    resetSubmitLabel: "重置密码",
+    backToLoginLabel: "返回登录",
+    resetDoneMsg: "密码已重置,请用新密码登录",
+    resetFillAll: "请填写用户名、重置码和新密码",
+    resetDownlinePasswordLabel: "重置密码",
+    resetDownlinePrompt: (u) => `给「${u}」设一个新密码(至少 4 位):`,
+    resetDownlineDone: (u) => `「${u}」的密码已重置,请把新密码告诉他。`,
     addDownlineBtnLabel: "新增",
     logoutBtnLabel: "退出登录",
     dashboardPosterPlaceholder: "点击上传海报",
@@ -3722,6 +3780,18 @@ const I18N = {
     authLoginSubtitleText: "Enter your username and password",
     authLoginPasswordLabel: "Password",
     authLoginSubmitLabel: "Log In",
+    forgotPasswordLabel: "Forgot password?",
+    resetTitle: "Reset Password",
+    resetUsernameLabel: "Username",
+    resetCodeLabel: "Reset code",
+    resetNewPasswordLabel: "New password (min 4 characters)",
+    resetSubmitLabel: "Reset Password",
+    backToLoginLabel: "Back to log in",
+    resetDoneMsg: "Password reset. Please log in with the new password.",
+    resetFillAll: "Please fill in username, reset code and new password",
+    resetDownlinePasswordLabel: "Reset password",
+    resetDownlinePrompt: (u) => `Set a new password for "${u}" (min 4 characters):`,
+    resetDownlineDone: (u) => `Password for "${u}" has been reset. Please tell them the new password.`,
     addDownlineBtnLabel: "Add",
     logoutBtnLabel: "Log Out",
     dashboardPosterPlaceholder: "Click to upload a poster",
@@ -4192,6 +4262,13 @@ function applyLanguage() {
   document.getElementById("authLoginUsernameLabel").textContent = s.authSetupUsernameLabel;
   document.getElementById("authLoginPasswordLabel").textContent = s.authLoginPasswordLabel;
   document.getElementById("authLoginSubmitLabel").textContent = s.authLoginSubmitLabel;
+  document.getElementById("forgotPasswordLink").textContent = s.forgotPasswordLabel;
+  document.getElementById("authResetTitle").textContent = s.resetTitle;
+  document.getElementById("resetUsernameLabel").textContent = s.resetUsernameLabel;
+  document.getElementById("resetCodeLabel").textContent = s.resetCodeLabel;
+  document.getElementById("resetNewPasswordLabel").textContent = s.resetNewPasswordLabel;
+  document.getElementById("resetSubmitLabel").textContent = s.resetSubmitLabel;
+  document.getElementById("backToLoginLink").textContent = s.backToLoginLabel;
   if (currentUser) loadDownlines();
   document.getElementById("backToHomeLabel").textContent = s.backToHomeLabel;
   document.getElementById("dashboardTaglineFieldLabel").textContent = s.dashboardTaglineFieldLabel;
@@ -8260,7 +8337,10 @@ function renderDownlineManageList(downlines) {
   listEl.innerHTML = downlines.map(d => `
     <div class="downline-item">
       <span class="downline-name">${escapeHtml(d.username)}</span>
-      <button type="button" onclick="deleteDownline('${escapeAttr(d.username)}')">${s.deleteLabel}</button>
+      <span>
+        <button type="button" onclick="resetDownlinePassword('${escapeAttr(d.username)}')">${s.resetDownlinePasswordLabel}</button>
+        <button type="button" onclick="deleteDownline('${escapeAttr(d.username)}')">${s.deleteLabel}</button>
+      </span>
     </div>
   `).join("");
 }
@@ -8300,6 +8380,25 @@ async function addDownline() {
 }
 
 document.getElementById("addDownlineBtn").addEventListener("click", addDownline);
+
+async function resetDownlinePassword(username) {
+  const s = t();
+  const newPassword = prompt(s.resetDownlinePrompt(username));
+  if (newPassword === null) return;
+  if (newPassword.length < 4) { alert(s.downlineAddError); return; }
+  try {
+    const res = await fetch(`/api/auth/downlines/${encodeURIComponent(username)}/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { alert(data.error || "重置失败"); return; }
+    alert(s.resetDownlineDone(username));
+  } catch (e) {
+    alert(s.errorNetwork);
+  }
+}
 
 async function deleteDownline(username) {
   const s = t();
