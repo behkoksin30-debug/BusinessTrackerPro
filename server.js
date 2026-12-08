@@ -334,8 +334,27 @@ function sanitizePurchases(purchases) {
       product: p && p.product ? String(p.product).trim() : "",
       amount: p && p.amount ? String(p.amount).trim() : "",
       note: p && p.note ? String(p.note).trim() : "",
+      discount: p && p.discount ? String(p.discount).trim() : "",
+      items: sanitizePurchaseItems(p && p.items),
     }))
     .filter((p) => p.date || p.product || p.amount || p.note);
+}
+
+function sanitizePurchaseItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .slice(0, 100)
+    .map((it) => {
+      let qty = parseFloat(it && it.qty);
+      if (isNaN(qty) || qty < 0) qty = 1;
+      if (qty > 100000) qty = 100000;
+      return {
+        name: it && it.name ? String(it.name).trim().slice(0, 300) : "",
+        qty,
+        price: it && it.price !== undefined && it.price !== null ? String(it.price).trim().slice(0, 30) : "",
+      };
+    })
+    .filter((it) => it.name || it.price);
 }
 
 function sanitizeFollowUps(followUps) {
