@@ -748,6 +748,7 @@ function sanitizeUserPrefs(data) {
     businessSourceDateFrom: isValidDateOrEmpty(data.businessSourceDateFrom) ? (data.businessSourceDateFrom || "") : "",
     businessSourceDateTo: isValidDateOrEmpty(data.businessSourceDateTo) ? (data.businessSourceDateTo || "") : "",
     customerStatsSelectedMonth: typeof data.customerStatsSelectedMonth === "string" && /^\d{4}-\d{2}$/.test(data.customerStatsSelectedMonth) ? data.customerStatsSelectedMonth : "",
+    lastSeenUpdate: Math.min(num(data.lastSeenUpdate), 1000000),
   };
 }
 
