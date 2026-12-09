@@ -114,7 +114,25 @@
   }
 
   /* settings */
-  .settings-wrap { position: relative; }
+  .settings-wrap { position: relative; display: flex; align-items: center; gap: 10px; }
+  .upd-btn { position: relative; }
+  .upd-badge {
+    position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+    border-radius: 9px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 700;
+    display: none; align-items: center; justify-content: center; line-height: 1; border: 2px solid var(--bg, #fff);
+  }
+  .upd-badge.show { display: flex; }
+  .upd-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 99998; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .upd-card { width: 100%; max-width: 440px; max-height: 82vh; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--card-border); border-radius: 20px; color: var(--text); overflow: hidden; }
+  .upd-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--card-border); font-weight: 700; font-size: 16px; }
+  .upd-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; padding: 2px 6px; }
+  .upd-list { overflow-y: auto; padding: 6px 18px 14px; }
+  .upd-item { padding: 12px 0; border-bottom: 1px solid var(--card-border); }
+  .upd-item:last-child { border-bottom: none; }
+  .upd-date { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .upd-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .upd-new { font-size: 10px; font-weight: 700; color: #fff; background: #e5484d; border-radius: 6px; padding: 2px 6px; }
+  .upd-desc { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
   .settings-btn {
     width: 38px;
     height: 38px;
@@ -1969,6 +1987,10 @@
         <h1 class="font-display" id="title">顾客记录</h1>
       </div>
       <div class="settings-wrap">
+        <button class="settings-btn upd-btn" id="updatesBtn" aria-label="Updates" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+          <span class="upd-badge" id="updatesBadge"></span>
+        </button>
         <button class="settings-btn" id="settingsBtn" aria-label="设置">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -4018,7 +4040,7 @@ const I18N = {
 };
 
 const PREFS_KEY = "birthday-app-prefs";
-let prefs = { color: "#C4635A", dark: false, lang: "zh", oppMonthGoal: 0, oppGoal: 0, customerCountGoal: 0, customerCountGoalVip: 0, customerCountGoalVvip: 0, customerCountFilter: "", customerMonthGoal: 0, customerTotalGoal: 0, abosGoal: 0, birthdaysGoal: 0, partnersGoal: 0, customerSortBy: "birthday", prospectSortBy: "oppdate", birthdaySortBy: "birthday", aboSortBy: "recent", partnerSortBy: "name", businessSourceDateFrom: "", businessSourceDateTo: "", customerStatsSelectedMonth: "" };
+let prefs = { color: "#C4635A", dark: false, lang: "zh", oppMonthGoal: 0, oppGoal: 0, customerCountGoal: 0, customerCountGoalVip: 0, customerCountGoalVvip: 0, customerCountFilter: "", customerMonthGoal: 0, customerTotalGoal: 0, abosGoal: 0, birthdaysGoal: 0, partnersGoal: 0, customerSortBy: "birthday", prospectSortBy: "oppdate", birthdaySortBy: "birthday", aboSortBy: "recent", partnerSortBy: "name", businessSourceDateFrom: "", businessSourceDateTo: "", customerStatsSelectedMonth: "", lastSeenUpdate: 0 };
 try {
   const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
   prefs = { ...prefs, ...saved };
@@ -4044,6 +4066,7 @@ async function loadPrefsFromServer() {
     if (!serverPrefs || Object.keys(serverPrefs).length === 0) return;
     prefs = { ...prefs, ...serverPrefs };
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    if (typeof refreshUpdatesBadge === "function") refreshUpdatesBadge();
     applyPrefs();
     if (typeof render === "function") render();
     if (typeof renderProspects === "function") renderProspects();
@@ -8028,6 +8051,76 @@ deleteCustomerBtn.addEventListener("click", async () => {
 [nameInput, phoneInput].forEach(el => {
   el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveCustomer(); } });
 });
+
+
+/* ============================================================
+   更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
+   ============================================================ */
+const APP_UPDATES = [
+  { id: 7, date: "2026-12-09",
+    zh: ["新增更新通知", "右上角的信封图标会显示最新更新,有没看过的更新时会出现红色数字。"],
+    en: ["Update notifications", "The envelope icon at the top right shows the latest updates, with a red number when there is something new."] },
+  { id: 6, date: "2026-12-08",
+    zh: ["订单可以导出 Receipt", "订单旁边的 Receipt 按钮可选择:文字(直接发到顾客的 WhatsApp)或图片收据。"],
+    en: ["Export receipts", "The Receipt button on each order lets you choose text (sent straight to the customer's WhatsApp) or an image receipt."] },
+  { id: 5, date: "2026-12-08",
+    zh: ["订单产品改成 名字 / 数量 / 单价", "总额自动计算,可以填折扣。输入过的产品会自动带出最近的单价,也可以改成别的价钱。"],
+    en: ["Orders now use product / qty / price", "The total is calculated automatically and you can add a discount. Products you entered before fill in their last price, and you can still change it."] },
+  { id: 4, date: "2026-12-08",
+    zh: ["订单记录改成 Order History", "订单显示成小卡片,点进去才修改;「+ 添加订单」按钮固定在标题旁边,不用再拉到下面。"],
+    en: ["Order History", "Orders show as compact cards and open for editing when tapped; the “Add Order” button now sits next to the title."] },
+  { id: 3, date: "2026-12-08",
+    zh: ["密码输入框有小眼睛", "所有密码框右边可以点小眼睛来显示或隐藏密码。"],
+    en: ["Show / hide password", "Every password field now has an eye icon to show or hide what you typed."] },
+  { id: 2, date: "2026-12-08",
+    zh: ["可以帮下线重置密码", "在下线账号列表里,每个下线旁边有「重置密码」按钮,设一个新密码再告诉他。"],
+    en: ["Reset a downline's password", "Each downline in the account list now has a “Reset password” button. Set a new password and tell them."] },
+  { id: 1, date: "2026-12-08",
+    zh: ["忘记密码可以重置", "登录页点「忘记密码?」,输入用户名、重置码和新密码即可。"],
+    en: ["Forgot password", "Tap “Forgot password?” on the login page and enter your username, the reset code and a new password."] },
+];
+
+function latestUpdateId() { return APP_UPDATES.reduce((m, u) => Math.max(m, u.id), 0); }
+function unreadUpdateCount() {
+  const seen = parseInt(prefs.lastSeenUpdate, 10) || 0;
+  return APP_UPDATES.filter(u => u.id > seen).length;
+}
+function refreshUpdatesBadge() {
+  const el = document.getElementById("updatesBadge");
+  if (!el) return;
+  const n = unreadUpdateCount();
+  el.textContent = n > 9 ? "9+" : String(n);
+  el.classList.toggle("show", n > 0);
+}
+
+function openUpdatesPanel() {
+  const en = prefs.lang === "en";
+  const seen = parseInt(prefs.lastSeenUpdate, 10) || 0;
+  document.querySelectorAll(".upd-overlay").forEach(el => el.remove());
+  const ov = document.createElement("div");
+  ov.className = "upd-overlay";
+  ov.innerHTML = `<div class="upd-card">
+    <div class="upd-head"><span>${en ? "What's New" : "更新通知"}</span><button type="button" class="upd-close" aria-label="Close">×</button></div>
+    <div class="upd-list">${APP_UPDATES.map(u => {
+      const [title, desc] = en ? u.en : u.zh;
+      return `<div class="upd-item"><div class="upd-date">${escapeHtml(u.date)}</div>
+        <div class="upd-title">${escapeHtml(title)}${u.id > seen ? '<span class="upd-new">NEW</span>' : ""}</div>
+        <div class="upd-desc">${escapeHtml(desc)}</div></div>`;
+    }).join("")}</div></div>`;
+  ov.addEventListener("click", (e) => {
+    if (e.target === ov || e.target.classList.contains("upd-close")) ov.remove();
+  });
+  document.body.appendChild(ov);
+  // 打开就算已读(查看下线资料时不保存,以免改到别人的设定)
+  if (!viewingAsUser && seen < latestUpdateId()) {
+    prefs.lastSeenUpdate = latestUpdateId();
+    savePrefs();
+  }
+  refreshUpdatesBadge();
+}
+
+document.getElementById("updatesBtn").addEventListener("click", (e) => { e.stopPropagation(); openUpdatesPanel(); });
+refreshUpdatesBadge();
 
 /* ---------- settings panel ---------- */
 const settingsBtn = document.getElementById("settingsBtn");
