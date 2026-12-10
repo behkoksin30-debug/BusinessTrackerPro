@@ -852,19 +852,39 @@ function compressAudioItem(owner, id) {
     child.on("close", (code) => finish(code === 0 && fs.existsSync(out)));
   });
 }
-// 服务器重启时,把还停在"压缩中"的音频恢复成可播放(原文件还在)
+// 服务器重启时,还停在"压缩中"的音频:自动重新排队压缩(最多再试 2 次,避免压缩把服务器弄崩后无限重启)
 (function recoverAudioJobs() {
   try {
     readUsers().forEach((u) => {
       const lib = readAudioLib(u.username);
-      if (lib.items.some((i) => i.status === "processing")) {
-        lib.items.forEach((i) => { if (i.status === "processing") { i.status = "ready"; i.compressed = false; } });
-        writeAudioLib(u.username, lib);
-        try { fs.readdirSync(audioDir(u.username)).filter((f) => f.endsWith(".c.mp3")).forEach((f) => fs.unlinkSync(path.join(audioDir(u.username), f))); } catch (e) {}
-      }
+      const stuck = lib.items.filter((i) => i.status === "processing");
+      if (!stuck.length) return;
+      try { fs.readdirSync(audioDir(u.username)).filter((f) => f.endsWith(".c.mp3")).forEach((f) => fs.unlinkSync(path.join(audioDir(u.username), f))); } catch (e) {}
+      stuck.forEach((i) => {
+        i.compressTries = (i.compressTries || 0) + 1;
+        if (FFMPEG_PATH && i.compressTries <= 2) {
+          enqueueAudioJob(() => compressAudioItem(u.username, i.id));
+        } else {
+          i.status = "ready"; i.compressed = false;
+        }
+      });
+      writeAudioLib(u.username, lib);
     });
   } catch (e) {}
 })();
+
+// 把所有还没压缩的音频排队压缩(一次一个)
+app.post("/api/audio/compress-all", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  if (!FFMPEG_PATH) return res.status(400).json({ error: "服务器没有压缩程序(ffmpeg)" });
+  const owner = req.user.username;
+  const lib = readAudioLib(owner);
+  const todo = lib.items.filter((i) => i.status !== "processing" && !i.compressed);
+  todo.forEach((i) => { i.status = "processing"; i.compressTries = 0; });
+  writeAudioLib(owner, lib);
+  todo.forEach((i) => enqueueAudioJob(() => compressAudioItem(owner, i.id)));
+  res.json({ count: todo.length });
+});
 
 app.get("/api/audio/info", authMiddleware, (req, res) => {
   const owner = audioOwnerOf(req.user);
