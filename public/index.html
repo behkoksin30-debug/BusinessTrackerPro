@@ -1816,10 +1816,11 @@
   #ashChips .audio-chip.on { background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
   .audio-chip-n { font-style:normal; font-weight:500; font-size:12px; opacity:.6; margin-left:6px; }
   .audio-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .audio-item-btn.ic { width:36px; height:36px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; margin-left:4px; }
-  .audio-item-btn.ic svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .audio-item-btn.ic { width:33px; height:33px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; margin-left:2px; }
+  .audio-item-btn.ic svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .audio-item-btn.ic.share { background:rgba(37,211,102,.16); color:#25D366; }
   .audio-item-btn.ic.share.on { background:#25D366; color:#fff; }
+  .audio-item-btn.ic.dl { background:rgba(80,140,255,.16); color:#6ea0ff; }
   .audio-item-btn.ic.edit { background:rgba(128,128,150,.18); color:var(--text); }
   .audio-item-btn.ic.del { background:rgba(229,72,77,.16); color:#f0585d; }
   .audio-item-btn.ic:hover { color:inherit; }
@@ -8297,6 +8298,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 15, date: "2026-12-10",
+    zh: ["Audio 可以下载", "每个音频旁边多了下载按钮,点了就把音频存到手机。只有你(上线)看得到。"],
+    en: ["Download Audio", "Each audio now has a download button that saves it to your phone. Only you (the upline) can see it."] },
   { id: 14, date: "2026-12-10",
     zh: ["新的中文字体与更简洁的 Audio 页面", "整个 App 的中文改用思源黑体,看起来更干净。Audio 管理卡片也整理成图标,说明文字点 ? 才显示。"],
     en: ["New Chinese font and a cleaner Audio page", "The whole app now uses Noto Sans SC for Chinese text. The Audio admin card was tidied up with icons; tap ? to see the explanations."] },
@@ -8485,6 +8489,7 @@ function renderAudioView() {
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
           <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${canManage && it.status !== "processing" && !it.compressed ? ` · <span class="audio-tag-raw">${escapeHtml(s.audioRawTag)}</span>` : ""}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
+        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic dl" onclick="event.stopPropagation();downloadAudio('${it.id}')" aria-label="Download"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>` : ""}
         ${(canManage || audioInfo.canShare) && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic share${audioShareActive(it) ? " on" : ""}" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'}</button>` : ""}
         ${canManage ? `<button type="button" class="audio-item-btn ic edit" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit"><svg viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
         <button type="button" class="audio-item-btn ic del" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>` : ""}
@@ -8743,6 +8748,13 @@ function shareAudio(id) {
       renderAudioView();
     } catch (e) { alert(s.audioShareFail); }
   };
+}
+
+function downloadAudio(id) {
+  const a = document.createElement("a");
+  a.href = `/api/audio/download/${encodeURIComponent(id)}?token=${encodeURIComponent(authToken)}`;
+  a.download = "";
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 function uncatLabel() { return (audioInfo.uncatName && audioInfo.uncatName.trim()) || t().audioUncat; }
