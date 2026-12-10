@@ -1819,6 +1819,8 @@
   .audio-speed.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .audio-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; font-family: inherit; color: inherit; background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
   .audio-item.current { border-color: var(--accent); }
+  .audio-item.open { margin-bottom: 6px; }
+  #audioList .audio-player-card { margin: 0 0 12px; }
   .audio-item-main { flex: 1; min-width: 0; }
   .audio-item-title { font-size: 14px; font-weight: 600; word-break: break-word; }
   .audio-item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -8289,6 +8291,7 @@ refreshUpdatesBadge();
    ============================================================ */
 let audioInfo = { canManage: false, enabled: false, canView: false, items: [] };
 let audioCurrentId = null;
+let audioOpenId = null; // 播放器展开在哪个音频下面
 let audioFilter = "all"; // "all" | "__none" | 分类 id
 let audioSeeking = false;
 let audioLastSave = 0;
@@ -8323,7 +8326,7 @@ async function loadAudioInfo() {
   if (btn) btn.style.display = audioInfo.canView ? "flex" : "none";
   if (!audioInfo.canView && currentTab === "audio") switchTab("customers");
   if (audioCurrentId && !audioInfo.items.some(i => i.id === audioCurrentId)) {
-    audioEl.pause(); audioEl.removeAttribute("src"); audioCurrentId = null;
+    audioEl.pause(); audioEl.removeAttribute("src"); audioCurrentId = null; audioOpenId = null;
   }
   renderAudioView();
 }
@@ -8359,11 +8362,13 @@ function renderAudioView() {
   const catName = (id) => { const c = cats.find(x => x.id === id); return c ? c.name : ""; };
   const shown = audioInfo.items.filter(i => audioFilter === "all" ? true : audioFilter === "__none" ? !i.category : i.category === audioFilter);
   const list = document.getElementById("audioList");
+  const playerCard = document.getElementById("audioPlayerCard");
+  document.getElementById("audioView").appendChild(playerCard); // 先收起来,免得被刷新掉
   if (!shown.length) {
     list.innerHTML = `<p class="no-purchases-hint">${escapeHtml(s.audioEmpty)}</p>`;
   } else {
     list.innerHTML = shown.map(it => `
-      <div class="audio-item${it.id === audioCurrentId ? " current" : ""}" ${it.status === "processing" ? "" : `onclick="selectAudio('${it.id}')"`} role="button" tabindex="0" ${it.status === "processing" ? 'style="opacity:.7;cursor:default;"' : ""}>
+      <div class="audio-item${it.id === audioCurrentId ? " current" : ""}${it.id === audioOpenId ? " open" : ""}" data-aid="${it.id}" ${it.status === "processing" ? "" : `onclick="selectAudio('${it.id}')"`} role="button" tabindex="0" ${it.status === "processing" ? 'style="opacity:.7;cursor:default;"' : ""}>
         <span style="font-size:20px;">${it.status === "processing" ? "⏳" : (it.id === audioCurrentId && !audioEl.paused ? "🔊" : "🎧")}</span>
         <div class="audio-item-main">
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
@@ -8373,6 +8378,8 @@ function renderAudioView() {
         ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit">✎</button>
         <button type="button" class="audio-item-btn" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete">✕</button>` : ""}
       </div>`).join("");
+    const openEl = audioOpenId ? list.querySelector(`.audio-item[data-aid="${audioOpenId}"]`) : null;
+    if (openEl) openEl.after(playerCard);
   }
   renderAudioSpeeds();
   updateAudioPlayerUI();
@@ -8398,8 +8405,9 @@ function setAudioSpeed(v) {
 function updateAudioPlayerUI() {
   const card = document.getElementById("audioPlayerCard");
   const item = audioInfo.items.find(i => i.id === audioCurrentId);
-  card.style.display = item ? "block" : "none";
-  if (!item) return;
+  const inList = card.parentElement && card.parentElement.id === "audioList";
+  card.style.display = (item && audioOpenId === audioCurrentId && inList) ? "block" : "none";
+  if (!item || card.style.display === "none") return;
   document.getElementById("audioNowTitle").textContent = item.title;
   const playing = !audioEl.paused && !audioEl.ended;
   document.getElementById("audioPlayBtn").innerHTML = playing
@@ -8424,8 +8432,11 @@ function saveAudioPosition(force) {
 function selectAudio(id) {
   const item = audioInfo.items.find(i => i.id === id);
   if (!item) return;
-  if (audioCurrentId === id) { toggleAudioPlay(); return; }
+  if (audioOpenId === id) { audioOpenId = null; renderAudioView(); return; } // 再点一次就收起(声音继续)
+  if (audioCurrentId === id) { audioOpenId = id; renderAudioView(); scrollToAudioCard(); return; }
   saveAudioPosition(true);
+  audioEl.pause();
+  audioOpenId = id;
   audioCurrentId = id;
   audioEl.src = `/api/audio/file/${encodeURIComponent(item.owner)}/${item.id}?token=${encodeURIComponent(authToken)}`;
   audioEl.defaultPlaybackRate = audioSpeed();
@@ -8436,11 +8447,15 @@ function selectAudio(id) {
     if (saved > 3 && saved < audioEl.duration - 5) audioEl.currentTime = saved;
     audioEl.playbackRate = audioSpeed();
   });
-  audioEl.play().catch(() => {});
   if ("mediaSession" in navigator) {
     try { navigator.mediaSession.metadata = new MediaMetadata({ title: item.title, artist: "Audio" }); } catch (e) {}
   }
   renderAudioView();
+  scrollToAudioCard();
+}
+function scrollToAudioCard() {
+  const el = document.querySelector(`#audioList .audio-item[data-aid="${audioOpenId}"]`);
+  if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function toggleAudioPlay() {
   if (!audioCurrentId) return;
