@@ -799,8 +799,68 @@ function audioOwnerOf(user) {
   return u.role === "admin" ? u.username : (u.upline || null);
 }
 function publicAudioItem(owner, i) {
-  return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner };
+  return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner, status: i.status === "processing" ? "processing" : "ready", compressed: !!i.compressed };
 }
+
+// ---- 自动压缩(转成 64kbps 单声道 mp3)。优先用 ffmpeg-static 程序包,没有的话找系统有没有 ffmpeg ----
+let FFMPEG_PATH = null;
+try { FFMPEG_PATH = require("ffmpeg-static"); } catch (e) {}
+if (!FFMPEG_PATH) {
+  try { require("child_process").execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); FFMPEG_PATH = "ffmpeg"; } catch (e) {}
+}
+let audioJobQueue = Promise.resolve(); // 一次只压缩一个,避免把服务器拖慢
+function enqueueAudioJob(fn) {
+  audioJobQueue = audioJobQueue.then(fn).catch(() => {});
+}
+function compressAudioItem(owner, id) {
+  return new Promise((resolve) => {
+    const lib0 = readAudioLib(owner);
+    const item0 = lib0.items.find((i) => i.id === id);
+    if (!item0) return resolve();
+    const dir = audioDir(owner);
+    const src = path.join(dir, id + "." + item0.ext);
+    const out = path.join(dir, id + ".c.mp3");
+    const finish = (ok) => {
+      const lib = readAudioLib(owner);
+      const it = lib.items.find((i) => i.id === id);
+      if (!it) { fs.unlink(out, () => {}); return resolve(); } // 压缩途中被删除了
+      if (ok) {
+        try { fs.unlinkSync(src); } catch (e) {}
+        const finalPath = path.join(dir, id + ".mp3");
+        fs.renameSync(out, finalPath);
+        it.ext = "mp3";
+        it.size = fs.statSync(finalPath).size;
+        it.compressed = true;
+      } else {
+        fs.unlink(out, () => {}); // 压缩失败就保留原文件
+        it.compressed = false;
+      }
+      it.status = "ready";
+      writeAudioLib(owner, lib);
+      resolve();
+    };
+    const child = require("child_process").spawn(
+      FFMPEG_PATH,
+      ["-y", "-i", src, "-vn", "-map", "0:a:0", "-ac", "1", "-b:a", "64k", "-codec:a", "libmp3lame", out],
+      { stdio: "ignore" }
+    );
+    child.on("error", () => finish(false));
+    child.on("close", (code) => finish(code === 0 && fs.existsSync(out)));
+  });
+}
+// 服务器重启时,把还停在"压缩中"的音频恢复成可播放(原文件还在)
+(function recoverAudioJobs() {
+  try {
+    readUsers().forEach((u) => {
+      const lib = readAudioLib(u.username);
+      if (lib.items.some((i) => i.status === "processing")) {
+        lib.items.forEach((i) => { if (i.status === "processing") { i.status = "ready"; i.compressed = false; } });
+        writeAudioLib(u.username, lib);
+        try { fs.readdirSync(audioDir(u.username)).filter((f) => f.endsWith(".c.mp3")).forEach((f) => fs.unlinkSync(path.join(audioDir(u.username), f))); } catch (e) {}
+      }
+    });
+  } catch (e) {}
+})();
 
 app.get("/api/audio/info", authMiddleware, (req, res) => {
   const owner = audioOwnerOf(req.user);
@@ -812,7 +872,7 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
     canManage,
     enabled: lib.enabled,
     canView,
-    items: canView ? lib.items.map((i) => publicAudioItem(owner, i)) : [],
+    items: canView ? lib.items.filter((i) => canManage || i.status !== "processing").map((i) => publicAudioItem(owner, i)) : [],
   });
 });
 
@@ -859,10 +919,12 @@ app.post("/api/audio/upload", authMiddleware, (req, res) => {
     if (received === 0) { fs.unlink(tmpPath, () => {}); return res.status(400).json({ error: "没有收到文件" }); }
     fs.renameSync(tmpPath, finalPath);
     const lib = readAudioLib(req.user.username);
-    const item = { id, title, ext, size: received, created: new Date().toISOString() };
+    const wantCompress = String(req.query.compress || "") === "1" && !!FFMPEG_PATH;
+    const item = { id, title, ext, size: received, created: new Date().toISOString(), status: wantCompress ? "processing" : "ready", compressed: false };
     lib.items.unshift(item);
     writeAudioLib(req.user.username, lib);
     res.status(201).json(publicAudioItem(req.user.username, item));
+    if (wantCompress) enqueueAudioJob(() => compressAudioItem(req.user.username, id));
   });
   req.pipe(out);
 });
@@ -905,7 +967,7 @@ app.get("/api/audio/file/:owner/:id", (req, res) => {
   const isDownline = user.upline === owner && lib.enabled;
   if (!isOwner && !isDownline) return res.status(403).json({ error: "没有权限收听" });
   const item = lib.items.find((i) => i.id === req.params.id);
-  if (!item) return res.status(404).end();
+  if (!item || item.status === "processing") return res.status(404).end();
   const filePath = path.join(audioDir(owner), item.id + "." + item.ext);
   res.setHeader("Content-Type", AUDIO_MIME[item.ext] || "audio/mpeg");
   res.setHeader("Cache-Control", "private, max-age=3600");
