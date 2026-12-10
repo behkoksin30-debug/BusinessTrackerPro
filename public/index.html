@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="顾客记录" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #F7F7F8;
@@ -48,7 +48,7 @@
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Manrope', 'Noto Sans SC', sans-serif;
     min-height: 100vh;
     transition: background 0.2s, color 0.2s;
   }
@@ -61,7 +61,7 @@
     background-attachment: fixed, fixed, fixed;
     background-position: 0 0, 0 0, 0 0;
   }
-  .font-display { font-family: 'Manrope', sans-serif; font-weight: 800; }
+  .font-display { font-family: 'Manrope', 'Noto Sans SC', sans-serif; font-weight: 800; }
   .wrap {
     max-width: 680px;
     margin: 0 auto;
@@ -554,7 +554,7 @@
     z-index: -1;
   }
   .dashboard-tagline {
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Manrope', 'Noto Sans SC', sans-serif;
     font-size: 19px;
     font-weight: 800;
     color: #fff;
@@ -568,7 +568,7 @@
     box-sizing: border-box;
     flex-shrink: 0;
   }
-  .dashboard-tagline:empty::before { content: attr(data-placeholder); color: rgba(255,255,255,0.6); font-weight: 500; font-family: 'Manrope', sans-serif; font-size: 14px; }
+  .dashboard-tagline:empty::before { content: attr(data-placeholder); color: rgba(255,255,255,0.6); font-weight: 500; font-family: 'Manrope', 'Noto Sans SC', sans-serif; font-size: 14px; }
   .dashboard-announcement {
     font-size: 13px;
     font-style: italic;
@@ -830,7 +830,7 @@
     font-size: 17px;
     font-weight: 700;
     margin: 0 0 4px;
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Manrope', 'Noto Sans SC', sans-serif;
   }
   .modal-subtitle {
     font-size: 12px;
@@ -1192,7 +1192,7 @@
     min-width: 0;
   }
   .stat-number-main {
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Manrope', 'Noto Sans SC', sans-serif;
     font-size: 22px;
     font-weight: 700;
     color: var(--text);
@@ -1200,7 +1200,7 @@
     white-space: nowrap;
   }
   .stat-number-goal {
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Manrope', 'Noto Sans SC', sans-serif;
     font-size: 14px;
     font-weight: 700;
     color: var(--muted-light);
@@ -1208,7 +1208,7 @@
     white-space: nowrap;
   }
   .opp-stat-number {
-    font-family: 'Manrope', sans-serif;
+    font-family: 'Manrope', 'Noto Sans SC', sans-serif;
     font-size: 19px;
     font-weight: 700;
     color: var(--text);
@@ -1909,7 +1909,7 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .detail-name { font-size: 17px; font-weight: 700; margin: 0; font-family: 'Manrope', sans-serif; }
+  .detail-name { font-size: 17px; font-weight: 700; margin: 0; font-family: 'Manrope', 'Noto Sans SC', sans-serif; }
   .detail-info-line {
     font-size: 13px;
     color: var(--muted);
@@ -8296,6 +8296,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 14, date: "2026-12-10",
+    zh: ["新的中文字体与更简洁的 Audio 页面", "整个 App 的中文改用思源黑体,看起来更干净。Audio 管理卡片也整理成图标,说明文字点 ? 才显示。"],
+    en: ["New Chinese font and a cleaner Audio page", "The whole app now uses Noto Sans SC for Chinese text. The Audio admin card was tidied up with icons; tap ? to see the explanations."] },
   { id: 13, date: "2026-12-10",
     zh: ["Audio 可以开放给下线分享", "上线在 Audio 页面多了「开放给下线分享」开关。开了之后,下线也能把音频分享到 WhatsApp(链接最长 30 天)。"],
     en: ["Let downlines share Audio", "A new Allow downlines to share switch on the Audio page. When on, downlines can share audio on WhatsApp (links last up to 30 days)."] },
