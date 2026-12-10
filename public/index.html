@@ -1780,12 +1780,31 @@
   .tab-icon-emoji { font-size: 28px; line-height: 1; pointer-events: none; transition: font-size .2s ease; }
   .tab-btn.active .tab-icon-emoji { font-size: 36px; }
   .audio-admin-card, .audio-player-card { background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
-  .audio-storage { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--input-bg); border:1px solid var(--input-border); font-size:13px; line-height:1.6; color:var(--text); }
+  .atoggle-grid { display:flex; gap:8px; }
+  .atoggle-card { flex:1; position:relative; background:var(--input-bg); border:1px solid var(--input-border); border-radius:12px; padding:12px 10px; transition:opacity .15s; }
+  .atoggle-card.off { opacity:.5; }
+  .atoggle-card.off .switch { pointer-events:none; }
+  .atoggle-card svg { width:24px; height:24px; fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; display:block; }
+  .atoggle-card.dim svg { stroke:var(--muted); }
+  .atoggle-name { font-size:13px; margin:6px 0 8px; }
+  .atoggle-card .switch { width:42px; height:24px; }
+  .atoggle-card .switch::after { width:18px; height:18px; top:3px; left:3px; }
+  .atoggle-card .switch.on::after { left:21px; }
+  .atoggle-help { position:absolute; top:8px; right:8px; width:20px; height:20px; border-radius:50%; border:1px solid var(--input-border); background:none; color:var(--muted); font-size:11px; padding:0; cursor:pointer; font-family:inherit; }
+  .audio-storage { margin-top:14px; font-size:12px; color:var(--muted); }
+  .ast-row { display:flex; justify-content:space-between; gap:8px; }
+  .ast-bar { height:6px; border-radius:3px; background:var(--input-border); margin-top:6px; overflow:hidden; }
+  .ast-bar > div { height:100%; background:var(--accent); border-radius:3px; }
+  .audio-compress-chip { flex:0 0 auto; display:inline-flex; align-items:center; padding:9px 12px; border-radius:10px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--muted); font-size:13px; cursor:pointer; white-space:nowrap; }
+  .audio-compress-chip input { display:none; }
+  .audio-compress-chip.on { background:rgba(240,122,46,.16); border-color:var(--accent); color:var(--accent); }
+  .audio-btn-row { display:flex; gap:8px; margin-top:10px; }
+  .audio-btn-row .audio-manage-cats { flex:1; margin-top:0; width:auto; }
   .audio-storage b { color:var(--accent); }
   .audio-share-hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
   .audio-upload-btn { width: 100%; margin-top: 12px; padding: 11px 0; border-radius: 12px; border: 1px dashed var(--accent); background: none; color: var(--accent); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
-  .audio-cat-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; font-size:13px; }
-  .audio-cat-select { flex:1; max-width:60%; padding:8px 10px; border-radius:10px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--text); font-family:inherit; font-size:13px; }
+  .audio-cat-row { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; }
+  .audio-cat-select { flex:1; min-width:0; padding:8px 10px; border-radius:10px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--text); font-family:inherit; font-size:13px; }
   .audio-notice { margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(229,72,77,.12); border:1px solid rgba(229,72,77,.5); color:#e5484d; font-size:13px; line-height:1.5; white-space:pre-line; }
   .audio-manage-cats { width:100%; margin-top:10px; padding:9px 0; border-radius:10px; border:1px solid var(--input-border); background:none; color:var(--muted); font-size:13px; font-family:inherit; cursor:pointer; }
   .audio-tag-raw { color:#e5484d; font-weight:600; }
@@ -2380,20 +2399,33 @@
 
     <div id="audioView" style="display:none;">
       <div class="audio-admin-card" id="audioAdminCard" style="display:none;">
-        <div class="toggle-row"><span id="audioShareLabel">开放给下线收听</span><button class="switch" id="audioShareSwitch" type="button" aria-label="Share with downlines"></button></div>
-        <p class="audio-share-hint" id="audioShareHint"></p>
-        <div class="toggle-row"><span id="audioLinkLabel">开放给下线分享</span><button class="switch" id="audioLinkSwitch" type="button" aria-label="Allow downlines to share"></button></div>
-        <p class="audio-share-hint" id="audioLinkHint"></p>
+        <div class="atoggle-grid">
+          <div class="atoggle-card" id="audioListenCard">
+            <button type="button" class="atoggle-help" data-hint="audioShareHint" aria-label="Help">?</button>
+            <svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M21 15a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2zM3 15a2 2 0 0 0 2 2h1v-5H5a2 2 0 0 0-2 2z"/></svg>
+            <div class="atoggle-name" id="audioShareLabel"></div>
+            <button class="switch" id="audioShareSwitch" type="button" aria-label="Downlines can listen"></button>
+          </div>
+          <div class="atoggle-card" id="audioLinkCard">
+            <button type="button" class="atoggle-help" data-hint="audioLinkHint" aria-label="Help">?</button>
+            <svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <div class="atoggle-name" id="audioLinkLabel"></div>
+            <button class="switch" id="audioLinkSwitch" type="button" aria-label="Downlines can share"></button>
+          </div>
+        </div>
+        <p class="audio-share-hint" id="audioShareHint" style="display:none;"></p>
+        <p class="audio-share-hint" id="audioLinkHint" style="display:none;"></p>
         <div class="audio-storage" id="audioStorage"></div>
-        <div class="audio-cat-row"><span id="audioUploadCatLabel"></span><select id="audioUploadCategory" class="audio-cat-select"></select></div>
-        <label class="audio-compress-row"><input type="checkbox" id="audioCompressChk" checked /><span id="audioCompressLabel"></span></label>
+        <div class="audio-cat-row"><select id="audioUploadCategory" class="audio-cat-select"></select><label class="audio-compress-chip" id="audioCompressChip"><input type="checkbox" id="audioCompressChk" checked /><span id="audioCompressLabel"></span></label></div>
         <button class="audio-upload-btn" id="audioUploadBtn" type="button">+ 上传音频</button>
         <input type="file" id="audioFileInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple style="display:none;" />
         <div class="audio-progress" id="audioProgress"><div id="audioProgressBar"></div></div>
         <div class="audio-progress-text" id="audioProgressText"></div>
         <div class="audio-notice" id="audioNotice" style="display:none;"></div>
-        <button class="audio-manage-cats" id="audioManageCatsBtn" type="button"></button>
-        <button class="audio-manage-cats" id="audioCompressAllBtn" type="button" style="display:none;"></button>
+        <div class="audio-btn-row">
+          <button class="audio-manage-cats" id="audioManageCatsBtn" type="button"></button>
+          <button class="audio-manage-cats" id="audioCompressAllBtn" type="button" style="display:none;"></button>
+        </div>
       </div>
       <div class="audio-player-card" id="audioPlayerCard" style="display:none;">
         <div class="audio-now" id="audioNowTitle"></div>
@@ -3738,7 +3770,12 @@ const I18N = {
     audioLinkHint: "开启后,下线可以把音频分享到 WhatsApp(链接最长 30 天)。需要先开放收听。",
     audioUploadBtn: "+ 上传音频",
     audioUploading: "上传中",
-    audioCompressLabel: "自动压缩(64kbps 单声道,文件小很多)",
+    audioCompressLabel: "⚡ 压缩",
+    audioListenShort: "下线收听",
+    audioShareShort: "下线分享",
+    audioCatPrefix: "分类:",
+    audioStorageLine: (n, size) => `${n} 个音频 · <b style="color:var(--accent);font-weight:600;">${size}</b>`,
+    audioStorageFree: (free, total) => `剩余 ${free} / ${total}`,
     audioProcessing: "压缩中…",
     audioShareText: (title) => `🎧 ${title}`,
     audioShareTitle: "分享音频",
@@ -3755,7 +3792,7 @@ const I18N = {
     audioStorageUsed: (n, size) => `Audio 共 ${n} 个,占用 <b>${size}</b>`,
     audioStorageDisk: (free, total) => `Volume 剩余 ${free} / 共 ${total}`,
     audioRawTag: "未压缩",
-    audioCompressAll: (n) => `全部压缩(${n} 个未压缩)`,
+    audioCompressAll: (n) => `全部压缩 · ${n}`,
     audioCompressConfirm: (n) => `把 ${n} 个未压缩的音频压缩成小文件?\n一次压缩一个,每个大约几分钟,压缩期间这些音频暂时不能播放。压缩后原文件会被删除。`,
     audioCompressStarted: (n) => `已开始压缩 ${n} 个音频,完成后会自动变成可播放。`,
     audioAll: "全部",
@@ -4139,7 +4176,12 @@ const I18N = {
     audioLinkHint: "When on, downlines can share audio on WhatsApp (links last up to 30 days). Listening must be on.",
     audioUploadBtn: "+ Upload audio",
     audioUploading: "Uploading",
-    audioCompressLabel: "Auto-compress (64kbps mono, much smaller)",
+    audioCompressLabel: "⚡ Compress",
+    audioListenShort: "Downline listen",
+    audioShareShort: "Downline share",
+    audioCatPrefix: "Category: ",
+    audioStorageLine: (n, size) => `${n} audio · <b style="color:var(--accent);font-weight:600;">${size}</b>`,
+    audioStorageFree: (free, total) => `${free} free of ${total}`,
     audioProcessing: "Compressing…",
     audioShareText: (title) => `🎧 ${title}`,
     audioShareTitle: "Share audio",
@@ -4156,7 +4198,7 @@ const I18N = {
     audioStorageUsed: (n, size) => `${n} audio file(s), using <b>${size}</b>`,
     audioStorageDisk: (free, total) => `Volume free ${free} of ${total}`,
     audioRawTag: "Uncompressed",
-    audioCompressAll: (n) => `Compress all (${n} uncompressed)`,
+    audioCompressAll: (n) => `Compress all · ${n}`,
     audioCompressConfirm: (n) => `Compress ${n} uncompressed audio file(s)?\nOne at a time, a few minutes each. They can't be played while compressing. The originals are deleted afterwards.`,
     audioCompressStarted: (n) => `Compressing ${n} audio file(s). They become playable again when done.`,
     audioAll: "All",
@@ -8387,23 +8429,28 @@ function renderAudioView() {
   const s = t();
   const canManage = audioInfo.canManage && !viewingAsUser;
   document.getElementById("audioAdminCard").style.display = canManage ? "block" : "none";
-  document.getElementById("audioShareLabel").textContent = s.audioShareLabel;
+  document.getElementById("audioShareLabel").textContent = s.audioListenShort;
   document.getElementById("audioShareHint").textContent = s.audioShareHint;
-  document.getElementById("audioLinkLabel").textContent = s.audioLinkLabel;
+  document.getElementById("audioLinkLabel").textContent = s.audioShareShort;
+  document.getElementById("audioLinkCard").classList.toggle("off", !audioInfo.enabled);
+  document.getElementById("audioLinkCard").classList.toggle("dim", !audioInfo.shareEnabled || !audioInfo.enabled);
+  document.getElementById("audioListenCard").classList.toggle("dim", !audioInfo.enabled);
   document.getElementById("audioLinkHint").textContent = s.audioLinkHint;
   document.getElementById("audioLinkSwitch").classList.toggle("on", !!audioInfo.shareEnabled);
   const stEl = document.getElementById("audioStorage");
   const totalBytes = audioInfo.items.reduce((a, i) => a + (i.size || 0), 0);
-  stEl.innerHTML = s.audioStorageUsed(audioInfo.items.length, escapeHtml(fmtAudioSize(totalBytes))) +
-    (audioInfo.disk && audioInfo.disk.total ? "<br>" + escapeHtml(s.audioStorageDisk(fmtAudioSize(audioInfo.disk.free), fmtAudioSize(audioInfo.disk.total))) : "");
+  const dk = audioInfo.disk && audioInfo.disk.total ? audioInfo.disk : null;
+  stEl.innerHTML = `<div class="ast-row"><span>${s.audioStorageLine(audioInfo.items.length, escapeHtml(fmtAudioSize(totalBytes)))}</span>${dk ? `<span>${escapeHtml(s.audioStorageFree(fmtAudioSize(dk.free), fmtAudioSize(dk.total)))}</span>` : ""}</div>` +
+    (dk ? `<div class="ast-bar"><div style="width:${Math.max(2, Math.min(100, Math.round((dk.total - dk.free) / dk.total * 100)))}%"></div></div>` : "");
   document.getElementById("audioUploadBtn").textContent = s.audioUploadBtn;
   document.getElementById("audioCompressLabel").textContent = s.audioCompressLabel;
   const chk = document.getElementById("audioCompressChk");
-  if (chk && !chk.dataset.init) { chk.dataset.init = "1"; chk.checked = audioLS("audioCompress") !== "0"; chk.addEventListener("change", () => audioLS("audioCompress", chk.checked ? "1" : "0")); }
+  const chip = document.getElementById("audioCompressChip");
+  if (chk && !chk.dataset.init) { chk.dataset.init = "1"; chk.checked = audioLS("audioCompress") !== "0"; chk.addEventListener("change", () => { audioLS("audioCompress", chk.checked ? "1" : "0"); chip.classList.toggle("on", chk.checked); }); }
+  chip.classList.toggle("on", chk.checked);
   document.getElementById("audioShareSwitch").classList.toggle("on", !!audioInfo.enabled);
   const cats = audioInfo.categories || [];
   if (audioFilter !== "all" && audioFilter !== "__none" && !cats.some(c => c.id === audioFilter)) audioFilter = "all";
-  document.getElementById("audioUploadCatLabel").textContent = s.audioUploadCatLabel;
   document.getElementById("audioManageCatsBtn").textContent = s.audioManageCats;
   const rawCount = audioInfo.items.filter(i => i.status !== "processing" && !i.compressed).length;
   const caBtn = document.getElementById("audioCompressAllBtn");
@@ -8412,7 +8459,7 @@ function renderAudioView() {
   caBtn.dataset.count = rawCount;
   const upSel = document.getElementById("audioUploadCategory");
   const upPrev = upSel.value;
-  upSel.innerHTML = `<option value="">${escapeHtml(s.audioUncat)}</option>` + cats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+  upSel.innerHTML = `<option value="">${escapeHtml(s.audioCatPrefix + s.audioUncat)}</option>` + cats.map(c => `<option value="${c.id}">${escapeHtml(s.audioCatPrefix + c.name)}</option>`).join("");
   upSel.value = (audioFilter !== "all" && audioFilter !== "__none") ? audioFilter : (cats.some(c => c.id === upPrev) ? upPrev : "");
   const hasUncat = audioInfo.items.some(i => !i.category);
   document.getElementById("audioCats").innerHTML = cats.length === 0 ? "" :
@@ -8577,6 +8624,10 @@ document.getElementById("audioShareSwitch").addEventListener("click", async () =
   } catch (e) {}
 });
 
+document.querySelectorAll(".atoggle-help").forEach(b => b.addEventListener("click", () => {
+  const id = b.dataset.hint;
+  ["audioShareHint", "audioLinkHint"].forEach(h => { const el = document.getElementById(h); el.style.display = (h === id && el.style.display === "none") ? "block" : "none"; });
+}));
 document.getElementById("audioLinkSwitch").addEventListener("click", async () => {
   const next = !audioInfo.shareEnabled;
   try {
