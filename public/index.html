@@ -1796,7 +1796,13 @@
   #ashChips .audio-chip { width:auto !important; margin:0 !important; padding:8px 16px !important; background:var(--input-bg) !important; border:1px solid var(--input-border) !important; color:var(--muted) !important; }
   #ashChips .audio-chip.on { background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
   .audio-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .audio-item-btn.share { color:#25D366; }
+  .audio-item-btn.ic { width:36px; height:36px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; margin-left:4px; }
+  .audio-item-btn.ic svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .audio-item-btn.ic.share { background:rgba(37,211,102,.16); color:#25D366; }
+  .audio-item-btn.ic.share.on { background:#25D366; color:#fff; }
+  .audio-item-btn.ic.edit { background:rgba(128,128,150,.18); color:var(--text); }
+  .audio-item-btn.ic.del { background:rgba(229,72,77,.16); color:#f0585d; }
+  .audio-item-btn.ic:hover { color:inherit; }
   .aedit-unshare { color:#e5484d !important; border-color:rgba(229,72,77,.5) !important; background:none !important; font-size:14px !important; }
   .acat-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--card-border); }
   .acat-row span { flex:1; font-size:14px; word-break:break-word; }
@@ -8414,9 +8420,9 @@ function renderAudioView() {
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
           <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${canManage && it.status !== "processing" && !it.compressed ? ` · <span class="audio-tag-raw">${escapeHtml(s.audioRawTag)}</span>` : ""}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
-        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn share" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? "🔗" : "↗"}</button>` : ""}
-        ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit">✎</button>
-        <button type="button" class="audio-item-btn" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete">✕</button>` : ""}
+        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic share${audioShareActive(it) ? " on" : ""}" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'}</button>` : ""}
+        ${canManage ? `<button type="button" class="audio-item-btn ic edit" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit"><svg viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+        <button type="button" class="audio-item-btn ic del" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>` : ""}
       </div>`).join("");
     const openEl = audioOpenId ? list.querySelector(`.audio-item[data-aid="${audioOpenId}"]`) : null;
     if (openEl) openEl.after(playerCard);
