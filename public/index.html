@@ -1777,6 +1777,30 @@
   .order-total-row .order-total-val { color:var(--accent); }
   .legacy-ref { font-size:12px; color:var(--muted); background:var(--input-bg); border:1px dashed var(--input-border); border-radius:10px; padding:8px 10px; margin-bottom:8px; white-space:pre-line; }
   .legacy-switch-btn { background:none; border:none; color:var(--accent); font-size:12px; font-family:inherit; cursor:pointer; padding:4px 0; text-decoration:underline; }
+  .tab-icon-emoji { font-size: 28px; line-height: 1; pointer-events: none; transition: font-size .2s ease; }
+  .tab-btn.active .tab-icon-emoji { font-size: 36px; }
+  .audio-admin-card, .audio-player-card { background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+  .audio-share-hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .audio-upload-btn { width: 100%; margin-top: 12px; padding: 11px 0; border-radius: 12px; border: 1px dashed var(--accent); background: none; color: var(--accent); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  .audio-progress { height: 6px; border-radius: 3px; background: var(--input-border); margin-top: 10px; overflow: hidden; display: none; }
+  .audio-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .audio-progress-text { font-size: 12px; color: var(--muted); margin-top: 6px; display: none; }
+  .audio-now { font-size: 15px; font-weight: 700; margin-bottom: 10px; word-break: break-word; }
+  .audio-seek { width: 100%; accent-color: var(--accent); margin: 0; }
+  .audio-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .audio-controls { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 10px 0 12px; }
+  .audio-ctl { background: none; border: none; color: var(--text); cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .audio-ctl.play { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: #fff; justify-content: center; }
+  .audio-speeds { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .audio-speed { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--muted); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  .audio-speed.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .audio-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; font-family: inherit; color: inherit; background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
+  .audio-item.current { border-color: var(--accent); }
+  .audio-item-main { flex: 1; min-width: 0; }
+  .audio-item-title { font-size: 14px; font-weight: 600; word-break: break-word; }
+  .audio-item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .audio-item-btn { background: none; border: none; color: var(--muted-light); cursor: pointer; padding: 6px; font-size: 15px; }
+  .audio-item-btn:hover { color: var(--accent); }
   .order-actions { display:flex; gap:10px; margin-top:12px; }
   .order-actions .order-done-btn { margin-top:0; flex:1; width:auto; }
   .receipt-btn { flex:0 0 auto; padding:10px 14px; border-radius:12px; border:1px solid var(--accent); background:none; color:var(--accent); font-size:14px; font-weight:600; font-family:inherit; cursor:pointer; }
@@ -2233,6 +2257,9 @@
       <button class="tab-btn" id="tabBirthdaysBtn" type="button" onclick="switchTab('birthdays')" aria-label="生日">
         <span class="tab-icon-badge"><img class="tab-icon-img" src="data:image/png;base64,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" alt="" /></span>
       </button>
+      <button class="tab-btn" id="tabAudioBtn" type="button" style="display:none;" onclick="switchTab('audio')" aria-label="Audio">
+        <span class="tab-icon-badge"><span class="tab-icon-emoji">🎧</span></span>
+      </button>
     </div>
 
     <button class="add-btn" id="openAddBtn" type="button">
@@ -2315,6 +2342,30 @@
       </div>
       <p class="footer-count" id="prospectsFooterCount" style="display:none;"></p>
     </div>
+
+    <div id="audioView" style="display:none;">
+      <div class="audio-admin-card" id="audioAdminCard" style="display:none;">
+        <div class="toggle-row"><span id="audioShareLabel">开放给下线收听</span><button class="switch" id="audioShareSwitch" type="button" aria-label="Share with downlines"></button></div>
+        <p class="audio-share-hint" id="audioShareHint"></p>
+        <button class="audio-upload-btn" id="audioUploadBtn" type="button">+ 上传音频</button>
+        <input type="file" id="audioFileInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple style="display:none;" />
+        <div class="audio-progress" id="audioProgress"><div id="audioProgressBar"></div></div>
+        <div class="audio-progress-text" id="audioProgressText"></div>
+      </div>
+      <div class="audio-player-card" id="audioPlayerCard" style="display:none;">
+        <div class="audio-now" id="audioNowTitle"></div>
+        <input type="range" class="audio-seek" id="audioSeek" min="0" max="100" step="1" value="0" />
+        <div class="audio-times"><span id="audioCurTime">0:00</span><span id="audioTotalTime">0:00</span></div>
+        <div class="audio-controls">
+          <button class="audio-ctl" id="audioBackBtn" type="button" aria-label="Back 15 seconds"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>15</button>
+          <button class="audio-ctl play" id="audioPlayBtn" type="button" aria-label="Play / pause"></button>
+          <button class="audio-ctl" id="audioFwdBtn" type="button" aria-label="Forward 15 seconds"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>15</button>
+        </div>
+        <div class="audio-speeds" id="audioSpeeds"></div>
+      </div>
+      <div id="audioList"></div>
+    </div>
+    <audio id="audioEl" preload="metadata"></audio>
 
     <div id="birthdaysView" style="display:none;">
       <div class="list-controls">
@@ -3636,6 +3687,14 @@ const I18N = {
     removePurchaseLabel: "删除这笔记录",
     noPurchasesHint: "还没有订单",
     orderDoneLabel: "完成",
+    audioShareLabel: "开放给下线收听",
+    audioShareHint: "开启后,你的下线会看到 Audio 并可以收听;关闭就看不到。",
+    audioUploadBtn: "+ 上传音频",
+    audioUploading: "上传中",
+    audioEmpty: "还没有音频",
+    audioDeleteConfirm: (t) => `删除「${t}」?`,
+    audioRenamePrompt: "新的名字:",
+    audioUploadFail: "上传失败",
     receiptBtnLabel: "Receipt",
     receiptChooseTitle: "导出收据",
     receiptTextOpt: "💬 文字(发到 WhatsApp)",
@@ -3989,6 +4048,14 @@ const I18N = {
     removePurchaseLabel: "Remove this record",
     noPurchasesHint: "No purchases recorded yet",
     orderDoneLabel: "Done",
+    audioShareLabel: "Share with downlines",
+    audioShareHint: "When on, your downlines can see the Audio tab and listen. When off, they can't see it.",
+    audioUploadBtn: "+ Upload audio",
+    audioUploading: "Uploading",
+    audioEmpty: "No audio yet",
+    audioDeleteConfirm: (t) => `Delete "${t}"?`,
+    audioRenamePrompt: "New name:",
+    audioUploadFail: "Upload failed",
     receiptBtnLabel: "Receipt",
     receiptChooseTitle: "Export receipt",
     receiptTextOpt: "💬 Text (send via WhatsApp)",
@@ -5297,10 +5364,14 @@ function switchTab(tab) {
   document.getElementById("birthdaysView").style.display = tab === "birthdays" ? "block" : "none";
   document.getElementById("abosView").style.display = tab === "abos" ? "block" : "none";
   document.getElementById("partnersView").style.display = tab === "partners" ? "block" : "none";
+  document.getElementById("audioView").style.display = tab === "audio" ? "block" : "none";
+  document.getElementById("tabAudioBtn").classList.toggle("active", tab === "audio");
+  document.getElementById("openAddBtn").style.display = tab === "audio" ? "none" : "";
+  if (tab === "audio" && typeof renderAudioView === "function") renderAudioView();
 
   // 像手机分页那样,依切换方向套用滑入动画(不是直接闪现切换)
   if (previousTab !== tab) {
-    const order = ["customers", "prospects", "abos", "partners", "birthdays"];
+    const order = ["customers", "prospects", "abos", "partners", "birthdays", "audio"];
     const fromIndex = order.indexOf(previousTab);
     const toIndex = order.indexOf(tab);
     const activeView = document.getElementById(tab + "View");
@@ -5326,7 +5397,8 @@ function switchTab(tab) {
 }
 
 // 左右滑动切换 顾客/OPP/跟进对象/ABO/生日 分页(跟标签栏顺序一致)
-const TAB_SWIPE_ORDER = ["customers", "prospects", "abos", "partners", "birthdays"];
+const TAB_SWIPE_ALL = ["customers", "prospects", "abos", "partners", "birthdays", "audio"];
+function getSwipeOrder() { return TAB_SWIPE_ALL.filter(t => t !== "audio" || (typeof audioInfo !== "undefined" && audioInfo.canView)); }
 (function setupTabSwipe() {
   const page2 = document.getElementById("page2View");
   if (!page2) return;
@@ -5353,14 +5425,15 @@ const TAB_SWIPE_ORDER = ["customers", "prospects", "abos", "partners", "birthday
     const absDy = Math.abs(dy);
     // 只有明显是水平滑动(距离够、比垂直方向明显)才触发切换分页,避免跟上下滚动冲突
     if (absDx < 60 || absDx < absDy * 1.5) return;
-    const currentIndex = TAB_SWIPE_ORDER.indexOf(currentTab);
+    const currentIndex = getSwipeOrder().indexOf(currentTab);
     if (currentIndex === -1) return;
     if (dx < 0) {
-      const nextIndex = Math.min(currentIndex + 1, TAB_SWIPE_ORDER.length - 1);
-      if (nextIndex !== currentIndex) switchTab(TAB_SWIPE_ORDER[nextIndex]);
+      const swipeOrder = getSwipeOrder();
+      const nextIndex = Math.min(currentIndex + 1, swipeOrder.length - 1);
+      if (nextIndex !== currentIndex) switchTab(swipeOrder[nextIndex]);
     } else {
       const prevIndex = Math.max(currentIndex - 1, 0);
-      if (prevIndex !== currentIndex) switchTab(TAB_SWIPE_ORDER[prevIndex]);
+      if (prevIndex !== currentIndex) switchTab(getSwipeOrder()[prevIndex]);
     }
   }, { passive: true });
 })();
@@ -8057,6 +8130,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 8, date: "2026-12-10",
+    zh: ["新增 Audio 收听", "分页最右边多了耳机图标。上线可以上载音频,开启开关后下线就能收听,播放速度可选 1、1.25、1.5、1.75、2,并记住听到哪里。"],
+    en: ["Audio listening", "A headphone tab was added at the far right. Uplines can upload audio and, when the switch is on, downlines can listen. Playback speeds 1, 1.25, 1.5, 1.75 and 2, and it remembers where you stopped."] },
   { id: 7, date: "2026-12-09",
     zh: ["新增更新通知", "右上角的信封图标会显示最新更新,有没看过的更新时会出现红色数字。"],
     en: ["Update notifications", "The envelope icon at the top right shows the latest updates, with a red number when there is something new."] },
@@ -8121,6 +8197,237 @@ function openUpdatesPanel() {
 
 document.getElementById("updatesBtn").addEventListener("click", (e) => { e.stopPropagation(); openUpdatesPanel(); });
 refreshUpdatesBadge();
+
+
+/* ============================================================
+   Audio 收听(上线上载,开关打开后下线可听;变速 1 / 1.25 / 1.5 / 1.75 / 2)
+   ============================================================ */
+let audioInfo = { canManage: false, enabled: false, canView: false, items: [] };
+let audioCurrentId = null;
+let audioSeeking = false;
+let audioLastSave = 0;
+const AUDIO_SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+const audioEl = document.getElementById("audioEl");
+
+function audioLS(key, val) {
+  try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, String(val)); } catch (e) {}
+  return null;
+}
+function audioSpeed() {
+  const v = parseFloat(audioLS("audioSpeed"));
+  return AUDIO_SPEEDS.includes(v) ? v : 1;
+}
+function fmtAudioTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s2).padStart(2, "0")}` : `${m}:${String(s2).padStart(2, "0")}`;
+}
+function fmtAudioSize(bytes) {
+  return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
+}
+
+async function loadAudioInfo() {
+  try {
+    const res = await fetch("/api/audio/info");
+    if (!res.ok) return;
+    audioInfo = await res.json();
+  } catch (e) { return; }
+  const btn = document.getElementById("tabAudioBtn");
+  if (btn) btn.style.display = audioInfo.canView ? "flex" : "none";
+  if (!audioInfo.canView && currentTab === "audio") switchTab("customers");
+  if (audioCurrentId && !audioInfo.items.some(i => i.id === audioCurrentId)) {
+    audioEl.pause(); audioEl.removeAttribute("src"); audioCurrentId = null;
+  }
+  renderAudioView();
+}
+
+function renderAudioView() {
+  const s = t();
+  const canManage = audioInfo.canManage && !viewingAsUser;
+  document.getElementById("audioAdminCard").style.display = canManage ? "block" : "none";
+  document.getElementById("audioShareLabel").textContent = s.audioShareLabel;
+  document.getElementById("audioShareHint").textContent = s.audioShareHint;
+  document.getElementById("audioUploadBtn").textContent = s.audioUploadBtn;
+  document.getElementById("audioShareSwitch").classList.toggle("on", !!audioInfo.enabled);
+  const list = document.getElementById("audioList");
+  if (!audioInfo.items.length) {
+    list.innerHTML = `<p class="no-purchases-hint">${escapeHtml(s.audioEmpty)}</p>`;
+  } else {
+    list.innerHTML = audioInfo.items.map(it => `
+      <div class="audio-item${it.id === audioCurrentId ? " current" : ""}" onclick="selectAudio('${it.id}')" role="button" tabindex="0">
+        <span style="font-size:20px;">${it.id === audioCurrentId && !audioEl.paused ? "🔊" : "🎧"}</span>
+        <div class="audio-item-main">
+          <div class="audio-item-title">${escapeHtml(it.title)}</div>
+          <div class="audio-item-sub">${escapeHtml(fmtAudioSize(it.size))}</div>
+        </div>
+        ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();renameAudio('${it.id}')" aria-label="Rename">✎</button>
+        <button type="button" class="audio-item-btn" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete">✕</button>` : ""}
+      </div>`).join("");
+  }
+  renderAudioSpeeds();
+  updateAudioPlayerUI();
+}
+
+function renderAudioSpeeds() {
+  const cur = audioSpeed();
+  document.getElementById("audioSpeeds").innerHTML = AUDIO_SPEEDS.map(v =>
+    `<button type="button" class="audio-speed${v === cur ? " on" : ""}" onclick="setAudioSpeed(${v})">${v}x</button>`).join("");
+}
+function setAudioSpeed(v) {
+  audioLS("audioSpeed", v);
+  audioEl.defaultPlaybackRate = v;
+  audioEl.playbackRate = v;
+  renderAudioSpeeds();
+}
+
+function updateAudioPlayerUI() {
+  const card = document.getElementById("audioPlayerCard");
+  const item = audioInfo.items.find(i => i.id === audioCurrentId);
+  card.style.display = item ? "block" : "none";
+  if (!item) return;
+  document.getElementById("audioNowTitle").textContent = item.title;
+  const playing = !audioEl.paused && !audioEl.ended;
+  document.getElementById("audioPlayBtn").innerHTML = playing
+    ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
+    : '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  const dur = audioEl.duration && isFinite(audioEl.duration) ? audioEl.duration : 0;
+  const seek = document.getElementById("audioSeek");
+  seek.max = Math.max(1, Math.floor(dur));
+  if (!audioSeeking) seek.value = Math.floor(audioEl.currentTime || 0);
+  document.getElementById("audioCurTime").textContent = fmtAudioTime(audioSeeking ? seek.value : audioEl.currentTime);
+  document.getElementById("audioTotalTime").textContent = fmtAudioTime(dur);
+}
+
+function saveAudioPosition(force) {
+  if (!audioCurrentId) return;
+  const now = Date.now();
+  if (!force && now - audioLastSave < 3000) return;
+  audioLastSave = now;
+  audioLS("audioPos:" + audioCurrentId, Math.floor(audioEl.currentTime || 0));
+}
+
+function selectAudio(id) {
+  const item = audioInfo.items.find(i => i.id === id);
+  if (!item) return;
+  if (audioCurrentId === id) { toggleAudioPlay(); return; }
+  saveAudioPosition(true);
+  audioCurrentId = id;
+  audioEl.src = `/api/audio/file/${encodeURIComponent(item.owner)}/${item.id}?token=${encodeURIComponent(authToken)}`;
+  audioEl.defaultPlaybackRate = audioSpeed();
+  audioEl.playbackRate = audioSpeed();
+  const saved = parseInt(audioLS("audioPos:" + id), 10) || 0;
+  audioEl.addEventListener("loadedmetadata", function onMeta() {
+    audioEl.removeEventListener("loadedmetadata", onMeta);
+    if (saved > 3 && saved < audioEl.duration - 5) audioEl.currentTime = saved;
+    audioEl.playbackRate = audioSpeed();
+  });
+  audioEl.play().catch(() => {});
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: item.title, artist: "Audio" }); } catch (e) {}
+  }
+  renderAudioView();
+}
+function toggleAudioPlay() {
+  if (!audioCurrentId) return;
+  if (audioEl.paused) audioEl.play().catch(() => {}); else audioEl.pause();
+}
+function skipAudio(delta) {
+  if (!audioCurrentId) return;
+  const dur = audioEl.duration && isFinite(audioEl.duration) ? audioEl.duration : Infinity;
+  audioEl.currentTime = Math.max(0, Math.min(dur, (audioEl.currentTime || 0) + delta));
+}
+
+["play", "pause", "ended", "loadedmetadata", "durationchange"].forEach(ev => audioEl.addEventListener(ev, () => {
+  if (ev === "pause" || ev === "ended") saveAudioPosition(true);
+  if (ev === "play" || ev === "pause" || ev === "ended") renderAudioView(); else updateAudioPlayerUI();
+}));
+audioEl.addEventListener("timeupdate", () => { saveAudioPosition(false); updateAudioPlayerUI(); });
+audioEl.addEventListener("error", () => {
+  if (audioCurrentId && audioEl.getAttribute("src")) alert(prefs.lang === "en" ? "Cannot play this audio" : "无法播放这个音频");
+});
+document.getElementById("audioPlayBtn").addEventListener("click", toggleAudioPlay);
+document.getElementById("audioBackBtn").addEventListener("click", () => skipAudio(-15));
+document.getElementById("audioFwdBtn").addEventListener("click", () => skipAudio(15));
+const audioSeekEl = document.getElementById("audioSeek");
+audioSeekEl.addEventListener("input", () => { audioSeeking = true; document.getElementById("audioCurTime").textContent = fmtAudioTime(audioSeekEl.value); });
+audioSeekEl.addEventListener("change", () => { audioEl.currentTime = parseFloat(audioSeekEl.value) || 0; audioSeeking = false; });
+if ("mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler("play", () => audioEl.play());
+    navigator.mediaSession.setActionHandler("pause", () => audioEl.pause());
+    navigator.mediaSession.setActionHandler("seekbackward", () => skipAudio(-15));
+    navigator.mediaSession.setActionHandler("seekforward", () => skipAudio(15));
+  } catch (e) {}
+}
+
+document.getElementById("audioShareSwitch").addEventListener("click", async () => {
+  const next = !audioInfo.enabled;
+  try {
+    const res = await fetch("/api/audio/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: next }) });
+    if (res.ok) { audioInfo.enabled = next; renderAudioView(); }
+  } catch (e) {}
+});
+
+document.getElementById("audioUploadBtn").addEventListener("click", () => document.getElementById("audioFileInput").click());
+document.getElementById("audioFileInput").addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  for (const file of files) await uploadAudioFile(file);
+  loadAudioInfo();
+});
+
+function uploadAudioFile(file) {
+  return new Promise((resolve) => {
+    const s = t();
+    const m = /\.([A-Za-z0-9]+)$/.exec(file.name);
+    const ext = m ? m[1].toLowerCase() : "";
+    const title = file.name.replace(/\.[^.]+$/, "");
+    const bar = document.getElementById("audioProgress"), barFill = document.getElementById("audioProgressBar"), txt = document.getElementById("audioProgressText");
+    bar.style.display = "block"; txt.style.display = "block"; barFill.style.width = "0%";
+    txt.textContent = `${s.audioUploading} ${title} 0%`;
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/audio/upload?ext=${encodeURIComponent(ext)}&title=${encodeURIComponent(title)}`);
+    xhr.setRequestHeader("Authorization", "Bearer " + authToken);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable) return;
+      const pct = Math.round(ev.loaded / ev.total * 100);
+      barFill.style.width = pct + "%";
+      txt.textContent = `${s.audioUploading} ${title} ${pct}%`;
+    };
+    const done = (ok, msg) => {
+      bar.style.display = "none"; txt.style.display = "none";
+      if (!ok) alert(`${s.audioUploadFail}: ${msg || ""}`);
+      resolve();
+    };
+    xhr.onload = () => {
+      if (xhr.status === 201) return done(true);
+      let msg = ""; try { msg = JSON.parse(xhr.responseText).error; } catch (e) {}
+      done(false, msg);
+    };
+    xhr.onerror = () => done(false, "network");
+    xhr.send(file);
+  });
+}
+
+async function renameAudio(id) {
+  const item = audioInfo.items.find(i => i.id === id);
+  if (!item) return;
+  const name = prompt(t().audioRenamePrompt, item.title);
+  if (name === null || !name.trim()) return;
+  try {
+    const res = await fetch("/api/audio/" + id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: name.trim() }) });
+    if (res.ok) loadAudioInfo();
+  } catch (e) {}
+}
+async function deleteAudio(id) {
+  const item = audioInfo.items.find(i => i.id === id);
+  if (!item || !confirm(t().audioDeleteConfirm(item.title))) return;
+  try {
+    const res = await fetch("/api/audio/" + id, { method: "DELETE" });
+    if (res.ok) loadAudioInfo();
+  } catch (e) {}
+}
 
 /* ---------- settings panel ---------- */
 const settingsBtn = document.getElementById("settingsBtn");
@@ -9103,6 +9410,7 @@ function initAppAfterLogin() {
   loadDownlines();
   reloadAllData();
   loadPrefsFromServer();
+  if (typeof loadAudioInfo === "function") loadAudioInfo();
 }
 
 checkAuthStatus();
