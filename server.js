@@ -768,6 +768,150 @@ function writeUserPrefs(username, data) {
   return safe;
 }
 
+/* ============================================================
+   Audio:管理员(上线)上载音频,开关打开后他的下线才可以收听
+   文件存在 DATA_DIR/users/<上线>/audio/,清单存在 audio.json
+   ============================================================ */
+const AUDIO_EXTS = ["mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "mp4", "webm"];
+const AUDIO_MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", mp4: "audio/mp4", webm: "audio/webm" };
+const AUDIO_MAX_BYTES = 600 * 1024 * 1024;
+
+function audioDir(username) { return path.join(userDataDir(username), "audio"); }
+function readAudioLib(username) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(userFilePath(username, "audio.json"), "utf-8"));
+    return {
+      enabled: !!parsed.enabled,
+      items: Array.isArray(parsed.items) ? parsed.items.filter((i) => i && /^[a-f0-9]{16}$/.test(i.id || "")) : [],
+    };
+  } catch (e) {
+    return { enabled: false, items: [] };
+  }
+}
+function writeAudioLib(username, lib) {
+  fs.mkdirSync(userDataDir(username), { recursive: true });
+  fs.writeFileSync(userFilePath(username, "audio.json"), JSON.stringify(lib, null, 2), "utf-8");
+}
+// 这个账号收听的是谁的音频库:管理员是自己,下线是他的上线
+function audioOwnerOf(user) {
+  const u = findUser(user.username);
+  if (!u) return null;
+  return u.role === "admin" ? u.username : (u.upline || null);
+}
+function publicAudioItem(owner, i) {
+  return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner };
+}
+
+app.get("/api/audio/info", authMiddleware, (req, res) => {
+  const owner = audioOwnerOf(req.user);
+  const canManage = req.user.role === "admin";
+  if (!owner) return res.json({ canManage, enabled: false, canView: false, items: [] });
+  const lib = readAudioLib(owner);
+  const canView = canManage || lib.enabled;
+  res.json({
+    canManage,
+    enabled: lib.enabled,
+    canView,
+    items: canView ? lib.items.map((i) => publicAudioItem(owner, i)) : [],
+  });
+});
+
+app.put("/api/audio/settings", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  lib.enabled = !!(req.body && req.body.enabled);
+  writeAudioLib(req.user.username, lib);
+  res.json({ enabled: lib.enabled });
+});
+
+// 上传:直接把文件内容当 body 传(不用 multipart),边收边写进磁盘,不占内存
+app.post("/api/audio/upload", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const ext = String(req.query.ext || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!AUDIO_EXTS.includes(ext)) return res.status(400).json({ error: "不支持这个音频格式(支持 mp3、m4a、aac、wav、ogg、flac)" });
+  const declared = parseInt(req.headers["content-length"] || "0", 10);
+  if (declared > AUDIO_MAX_BYTES) return res.status(413).json({ error: "文件太大(上限 600MB)" });
+  const title = String(req.query.title || "").trim().slice(0, 120) || "Audio";
+  const id = crypto.randomBytes(8).toString("hex");
+  const dir = audioDir(req.user.username);
+  fs.mkdirSync(dir, { recursive: true });
+  const finalPath = path.join(dir, id + "." + ext);
+  const tmpPath = finalPath + ".part";
+  const out = fs.createWriteStream(tmpPath);
+  let received = 0;
+  let aborted = false;
+  const fail = (code, msg) => {
+    if (aborted) return;
+    aborted = true;
+    out.destroy();
+    fs.unlink(tmpPath, () => {});
+    if (!res.headersSent) res.status(code).json({ error: msg });
+  };
+  req.on("data", (chunk) => {
+    received += chunk.length;
+    if (received > AUDIO_MAX_BYTES) { req.unpipe(out); fail(413, "文件太大(上限 600MB)"); }
+  });
+  req.on("error", () => fail(400, "上传中断"));
+  req.on("aborted", () => fail(400, "上传中断"));
+  out.on("error", () => fail(500, "写入失败,可能是空间不足"));
+  out.on("finish", () => {
+    if (aborted) return;
+    if (received === 0) { fs.unlink(tmpPath, () => {}); return res.status(400).json({ error: "没有收到文件" }); }
+    fs.renameSync(tmpPath, finalPath);
+    const lib = readAudioLib(req.user.username);
+    const item = { id, title, ext, size: received, created: new Date().toISOString() };
+    lib.items.unshift(item);
+    writeAudioLib(req.user.username, lib);
+    res.status(201).json(publicAudioItem(req.user.username, item));
+  });
+  req.pipe(out);
+});
+
+app.patch("/api/audio/:id", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  const item = lib.items.find((i) => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: "找不到这个音频" });
+  const title = String((req.body && req.body.title) || "").trim().slice(0, 120);
+  if (title) item.title = title;
+  writeAudioLib(req.user.username, lib);
+  res.json(publicAudioItem(req.user.username, item));
+});
+
+app.delete("/api/audio/:id", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  const item = lib.items.find((i) => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: "找不到这个音频" });
+  fs.unlink(path.join(audioDir(req.user.username), item.id + "." + item.ext), () => {});
+  lib.items = lib.items.filter((i) => i.id !== item.id);
+  writeAudioLib(req.user.username, lib);
+  res.json({ success: true });
+});
+
+// 播放:<audio> 标签不能带 Authorization,所以这里也接受 ?token= 。sendFile 自带 Range(拖进度条/快进需要)
+app.get("/api/audio/file/:owner/:id", (req, res) => {
+  const header = req.headers["authorization"] || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : String(req.query.token || "");
+  const username = token ? sessions[token] : null;
+  const user = username ? findUser(username) : null;
+  if (!user) return res.status(401).json({ error: "未登录或登录已过期" });
+  const owner = String(req.params.owner);
+  if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(400).end();
+  const ownerUser = findUser(owner);
+  if (!ownerUser || ownerUser.role !== "admin") return res.status(404).end();
+  const isOwner = user.username === owner;
+  const lib = readAudioLib(owner);
+  const isDownline = user.upline === owner && lib.enabled;
+  if (!isOwner && !isDownline) return res.status(403).json({ error: "没有权限收听" });
+  const item = lib.items.find((i) => i.id === req.params.id);
+  if (!item) return res.status(404).end();
+  const filePath = path.join(audioDir(owner), item.id + "." + item.ext);
+  res.setHeader("Content-Type", AUDIO_MIME[item.ext] || "audio/mpeg");
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.sendFile(filePath, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+});
+
 app.get("/api/prefs", authMiddleware, (req, res) => {
   const saved = readUserPrefs(req.user.username);
   res.json(saved || {});
