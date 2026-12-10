@@ -804,6 +804,7 @@ function audioOwnerOf(user) {
 function publicAudioItem(owner, i) {
   return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner, status: i.status === "processing" ? "processing" : "ready", compressed: !!i.compressed, category: i.category || "" };
 }
+function adminAudioItem(owner, i) { return Object.assign(publicAudioItem(owner, i), { shareToken: i.shareToken || "" }); }
 
 // ---- 自动压缩(转成 64kbps 单声道 mp3)。优先用 ffmpeg-static 程序包,没有的话找系统有没有 ffmpeg ----
 let FFMPEG_PATH = null;
@@ -876,7 +877,7 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
     enabled: lib.enabled,
     canView,
     categories: canView ? lib.categories : [],
-    items: canView ? lib.items.filter((i) => canManage || i.status !== "processing").map((i) => publicAudioItem(owner, i)) : [],
+    items: canView ? lib.items.filter((i) => canManage || i.status !== "processing").map((i) => (canManage ? adminAudioItem(owner, i) : publicAudioItem(owner, i))) : [],
   });
 });
 
@@ -1009,7 +1010,80 @@ app.patch("/api/audio/:id", authMiddleware, (req, res) => {
     item.category = lib.categories.some((c) => c.id === req.body.category) ? req.body.category : "";
   }
   writeAudioLib(req.user.username, lib);
-  res.json(publicAudioItem(req.user.username, item));
+  res.json(adminAudioItem(req.user.username, item));
+});
+
+// ---- 公开分享链接:拿到链接的人不用登录就能听 ----
+app.post("/api/audio/:id/share", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  const item = lib.items.find((i) => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: "找不到这个音频" });
+  if (!item.shareToken) { item.shareToken = crypto.randomBytes(12).toString("hex"); writeAudioLib(req.user.username, lib); }
+  res.json({ shareToken: item.shareToken });
+});
+app.delete("/api/audio/:id/share", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  const item = lib.items.find((i) => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: "找不到这个音频" });
+  delete item.shareToken;
+  writeAudioLib(req.user.username, lib);
+  res.json({ success: true });
+});
+function findSharedAudio(token) {
+  if (!/^[a-f0-9]{24}$/.test(String(token))) return null;
+  for (const u of readUsers()) {
+    if (u.role !== "admin") continue;
+    const item = readAudioLib(u.username).items.find((i) => i.shareToken === token && i.status !== "processing");
+    if (item) return { owner: u.username, item };
+  }
+  return null;
+}
+function escHtml(x) { return String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+app.get("/s/:token/file", (req, res) => {
+  const f = findSharedAudio(req.params.token);
+  if (!f) return res.status(404).end();
+  res.setHeader("Content-Type", AUDIO_MIME[f.item.ext] || "audio/mpeg");
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.sendFile(path.join(audioDir(f.owner), f.item.id + "." + f.item.ext), (err) => { if (err && !res.headersSent) res.status(404).end(); });
+});
+app.get("/s/:token", (req, res) => {
+  const f = findSharedAudio(req.params.token);
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("X-Robots-Tag", "noindex");
+  if (!f) return res.status(404).send('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#14121c;color:#eee;text-align:center;padding:80px 20px"><h2>🎧</h2><p>这个分享链接已失效<br>This link is no longer available</p>');
+  const title = escHtml(f.item.title);
+  res.send(`<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>🎧 ${title}</title><meta property="og:title" content="🎧 ${title}"><meta property="og:type" content="website">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14121c;color:#f2f0f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:20px}
+.card{width:100%;max-width:420px;background:#1c1a26;border:1px solid #2a2736;border-radius:22px;padding:26px 22px}
+.ic{font-size:44px;text-align:center}h1{font-size:18px;line-height:1.4;text-align:center;margin:10px 0 22px;word-break:break-word}
+input[type=range]{width:100%;accent-color:#f07a2e}.tm{display:flex;justify-content:space-between;font-size:12px;color:#9a96aa;margin-top:4px}
+.ctl{display:flex;align-items:center;justify-content:center;gap:22px;margin:20px 0 16px}
+.sk{background:none;border:none;color:#f2f0f7;font-size:13px;font-weight:700;cursor:pointer;width:56px;height:56px;border-radius:50%}
+.pp{width:72px;height:72px;border-radius:50%;border:none;background:#f07a2e;color:#fff;font-size:28px;cursor:pointer}
+.sp{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.sp button{padding:7px 12px;border-radius:999px;border:1px solid #2f2c3d;background:#232030;color:#b5b1c4;font-size:13px;font-weight:600;cursor:pointer}
+.sp button.on{background:#f07a2e;border-color:#f07a2e;color:#fff}
+</style></head><body><div class="card"><div class="ic">🎧</div><h1>${title}</h1>
+<audio id="a" preload="metadata" src="/s/${req.params.token}/file"></audio>
+<input type="range" id="r" min="0" max="1000" value="0"><div class="tm"><span id="c">0:00</span><span id="d">0:00</span></div>
+<div class="ctl"><button class="sk" id="b">⟲ 15</button><button class="pp" id="p">▶</button><button class="sk" id="f">15 ⟳</button></div>
+<div class="sp" id="sp"></div></div>
+<script>
+var a=document.getElementById('a'),r=document.getElementById('r'),p=document.getElementById('p'),drag=false;
+function fm(x){x=Math.floor(x||0);var h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=x%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+a.addEventListener('loadedmetadata',function(){document.getElementById('d').textContent=fm(a.duration)});
+a.addEventListener('timeupdate',function(){document.getElementById('c').textContent=fm(a.currentTime);if(!drag&&a.duration)r.value=a.currentTime/a.duration*1000});
+a.addEventListener('play',function(){p.textContent='⏸'});a.addEventListener('pause',function(){p.textContent='▶'});
+p.onclick=function(){a.paused?a.play():a.pause()};
+document.getElementById('b').onclick=function(){a.currentTime=Math.max(0,a.currentTime-15)};
+document.getElementById('f').onclick=function(){a.currentTime=Math.min(a.duration||1e9,a.currentTime+15)};
+r.addEventListener('input',function(){drag=true;document.getElementById('c').textContent=fm(r.value/1000*a.duration)});
+r.addEventListener('change',function(){if(a.duration)a.currentTime=r.value/1000*a.duration;drag=false});
+[1,1.25,1.5,1.75,2].forEach(function(v){var b=document.createElement('button');b.textContent=v+'x';if(v===1)b.className='on';b.onclick=function(){a.playbackRate=v;[].forEach.call(document.querySelectorAll('#sp button'),function(x){x.className=''});b.className='on'};document.getElementById('sp').appendChild(b)});
+</script></body></html>`);
 });
 
 app.delete("/api/audio/:id", authMiddleware, (req, res) => {
