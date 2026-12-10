@@ -782,13 +782,14 @@ function readAudioLib(username) {
     const parsed = JSON.parse(fs.readFileSync(userFilePath(username, "audio.json"), "utf-8"));
     return {
       enabled: !!parsed.enabled,
+      shareEnabled: !!parsed.shareEnabled,
       items: Array.isArray(parsed.items) ? parsed.items.filter((i) => i && /^[a-f0-9]{16}$/.test(i.id || "")) : [],
       categories: Array.isArray(parsed.categories)
         ? parsed.categories.filter((c) => c && /^[a-f0-9]{8}$/.test(c.id || "") && c.name).map((c) => ({ id: c.id, name: String(c.name).slice(0, 40) }))
         : [],
     };
   } catch (e) {
-    return { enabled: false, items: [], categories: [] };
+    return { enabled: false, shareEnabled: false, items: [], categories: [] };
   }
 }
 function writeAudioLib(username, lib) {
@@ -804,7 +805,7 @@ function audioOwnerOf(user) {
 function publicAudioItem(owner, i) {
   return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner, status: i.status === "processing" ? "processing" : "ready", compressed: !!i.compressed, category: i.category || "" };
 }
-function adminAudioItem(owner, i) { return Object.assign(publicAudioItem(owner, i), { shareToken: i.shareToken || "", shareExpires: i.shareExpires || 0 }); }
+function adminAudioItem(owner, i) { return Object.assign(publicAudioItem(owner, i), { shareToken: i.shareToken || "", shareExpires: i.shareExpires || 0, linkCount: (Array.isArray(i.links) ? i.links : []).filter((l) => !l.expires || l.expires > Date.now()).length }); }
 
 // ---- 自动压缩(转成 64kbps 单声道 mp3)。优先用 ffmpeg-static 程序包,没有的话找系统有没有 ffmpeg ----
 let FFMPEG_PATH = null;
@@ -889,7 +890,7 @@ app.post("/api/audio/compress-all", authMiddleware, (req, res) => {
 app.get("/api/audio/info", authMiddleware, (req, res) => {
   const owner = audioOwnerOf(req.user);
   const canManage = req.user.role === "admin";
-  if (!owner) return res.json({ canManage, enabled: false, canView: false, items: [], categories: [] });
+  if (!owner) return res.json({ canManage, enabled: false, shareEnabled: false, canShare: false, canView: false, items: [], categories: [] });
   const lib = readAudioLib(owner);
   const canView = canManage || lib.enabled;
   let disk = null;
@@ -900,6 +901,8 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
     disk,
     canManage,
     enabled: lib.enabled,
+    shareEnabled: lib.shareEnabled,
+    canShare: canManage || (lib.enabled && lib.shareEnabled),
     canView,
     categories: canView ? lib.categories : [],
     items: canView ? lib.items.filter((i) => canManage || i.status !== "processing").map((i) => (canManage ? adminAudioItem(owner, i) : publicAudioItem(owner, i))) : [],
@@ -909,9 +912,10 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
 app.put("/api/audio/settings", authMiddleware, (req, res) => {
   if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
   const lib = readAudioLib(req.user.username);
-  lib.enabled = !!(req.body && req.body.enabled);
+  if (req.body && typeof req.body.enabled === "boolean") lib.enabled = req.body.enabled;
+  if (req.body && typeof req.body.shareEnabled === "boolean") lib.shareEnabled = req.body.shareEnabled;
   writeAudioLib(req.user.username, lib);
-  res.json({ enabled: lib.enabled });
+  res.json({ enabled: lib.enabled, shareEnabled: lib.shareEnabled });
 });
 
 function normTitle(t) { return String(t || "").trim().toLowerCase(); }
@@ -1040,16 +1044,26 @@ app.patch("/api/audio/:id", authMiddleware, (req, res) => {
 
 // ---- 公开分享链接:拿到链接的人不用登录就能听 ----
 app.post("/api/audio/:id/share", authMiddleware, (req, res) => {
-  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
-  const lib = readAudioLib(req.user.username);
-  const item = lib.items.find((i) => i.id === req.params.id);
+  const owner = audioOwnerOf(req.user);
+  if (!owner) return res.status(403).json({ error: "没有权限" });
+  const isAdmin = req.user.role === "admin";
+  const lib = readAudioLib(owner);
+  if (!isAdmin && !(lib.enabled && lib.shareEnabled)) return res.status(403).json({ error: "没有权限" });
+  const item = lib.items.find((i) => i.id === req.params.id && (isAdmin || i.status !== "processing"));
   if (!item) return res.status(404).json({ error: "找不到这个音频" });
-  if (!item.shareToken) item.shareToken = crypto.randomBytes(12).toString("hex");
   const days = Number(req.body && req.body.days);
+  if (!isAdmin) { // 下线:每次生成自己的新链接,最长 30 天
+    const d = days > 0 && days <= 30 ? Math.round(days) : 7;
+    const link = { token: crypto.randomBytes(12).toString("hex"), expires: Date.now() + d * 86400000, by: req.user.username };
+    item.links = (Array.isArray(item.links) ? item.links : []).filter((l) => !l.expires || l.expires > Date.now()).concat(link);
+    writeAudioLib(owner, lib);
+    return res.json({ shareToken: link.token, shareExpires: link.expires });
+  }
+  if (!item.shareToken) item.shareToken = crypto.randomBytes(12).toString("hex");
   if (days > 0 && days <= 365) item.shareExpires = Date.now() + Math.round(days) * 86400000;
   else if (days === 0) item.shareExpires = 0; // 永久
   else if (item.shareExpires === undefined) item.shareExpires = 0;
-  writeAudioLib(req.user.username, lib);
+  writeAudioLib(owner, lib);
   res.json({ shareToken: item.shareToken, shareExpires: item.shareExpires || 0 });
 });
 app.delete("/api/audio/:id/share", authMiddleware, (req, res) => {
@@ -1057,7 +1071,7 @@ app.delete("/api/audio/:id/share", authMiddleware, (req, res) => {
   const lib = readAudioLib(req.user.username);
   const item = lib.items.find((i) => i.id === req.params.id);
   if (!item) return res.status(404).json({ error: "找不到这个音频" });
-  delete item.shareToken; delete item.shareExpires;
+  delete item.shareToken; delete item.shareExpires; delete item.links;
   writeAudioLib(req.user.username, lib);
   res.json({ success: true });
 });
@@ -1065,9 +1079,10 @@ function findSharedAudio(token) {
   if (!/^[a-f0-9]{24}$/.test(String(token))) return null;
   for (const u of readUsers()) {
     if (u.role !== "admin") continue;
-    const item = readAudioLib(u.username).items.find((i) => i.shareToken === token && i.status !== "processing");
+    const item = readAudioLib(u.username).items.find((i) => i.status !== "processing" && (i.shareToken === token || (Array.isArray(i.links) && i.links.some((l) => l.token === token))));
     if (item) {
-      if (item.shareExpires && Date.now() > item.shareExpires) return { expired: true };
+      const exp = item.shareToken === token ? item.shareExpires : (item.links.find((l) => l.token === token) || {}).expires;
+      if (exp && Date.now() > exp) return { expired: true };
       return { owner: u.username, item };
     }
   }
