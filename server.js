@@ -804,7 +804,7 @@ function audioOwnerOf(user) {
 function publicAudioItem(owner, i) {
   return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner, status: i.status === "processing" ? "processing" : "ready", compressed: !!i.compressed, category: i.category || "" };
 }
-function adminAudioItem(owner, i) { return Object.assign(publicAudioItem(owner, i), { shareToken: i.shareToken || "" }); }
+function adminAudioItem(owner, i) { return Object.assign(publicAudioItem(owner, i), { shareToken: i.shareToken || "", shareExpires: i.shareExpires || 0 }); }
 
 // ---- 自动压缩(转成 64kbps 单声道 mp3)。优先用 ffmpeg-static 程序包,没有的话找系统有没有 ffmpeg ----
 let FFMPEG_PATH = null;
@@ -1044,15 +1044,20 @@ app.post("/api/audio/:id/share", authMiddleware, (req, res) => {
   const lib = readAudioLib(req.user.username);
   const item = lib.items.find((i) => i.id === req.params.id);
   if (!item) return res.status(404).json({ error: "找不到这个音频" });
-  if (!item.shareToken) { item.shareToken = crypto.randomBytes(12).toString("hex"); writeAudioLib(req.user.username, lib); }
-  res.json({ shareToken: item.shareToken });
+  if (!item.shareToken) item.shareToken = crypto.randomBytes(12).toString("hex");
+  const days = Number(req.body && req.body.days);
+  if (days > 0 && days <= 365) item.shareExpires = Date.now() + Math.round(days) * 86400000;
+  else if (days === 0) item.shareExpires = 0; // 永久
+  else if (item.shareExpires === undefined) item.shareExpires = 0;
+  writeAudioLib(req.user.username, lib);
+  res.json({ shareToken: item.shareToken, shareExpires: item.shareExpires || 0 });
 });
 app.delete("/api/audio/:id/share", authMiddleware, (req, res) => {
   if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
   const lib = readAudioLib(req.user.username);
   const item = lib.items.find((i) => i.id === req.params.id);
   if (!item) return res.status(404).json({ error: "找不到这个音频" });
-  delete item.shareToken;
+  delete item.shareToken; delete item.shareExpires;
   writeAudioLib(req.user.username, lib);
   res.json({ success: true });
 });
@@ -1061,14 +1066,17 @@ function findSharedAudio(token) {
   for (const u of readUsers()) {
     if (u.role !== "admin") continue;
     const item = readAudioLib(u.username).items.find((i) => i.shareToken === token && i.status !== "processing");
-    if (item) return { owner: u.username, item };
+    if (item) {
+      if (item.shareExpires && Date.now() > item.shareExpires) return { expired: true };
+      return { owner: u.username, item };
+    }
   }
   return null;
 }
 function escHtml(x) { return String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 app.get("/s/:token/file", (req, res) => {
   const f = findSharedAudio(req.params.token);
-  if (!f) return res.status(404).end();
+  if (!f || f.expired) return res.status(404).end();
   res.setHeader("Content-Type", AUDIO_MIME[f.item.ext] || "audio/mpeg");
   res.setHeader("Cache-Control", "private, max-age=3600");
   res.sendFile(path.join(audioDir(f.owner), f.item.id + "." + f.item.ext), (err) => { if (err && !res.headersSent) res.status(404).end(); });
@@ -1077,7 +1085,7 @@ app.get("/s/:token", (req, res) => {
   const f = findSharedAudio(req.params.token);
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("X-Robots-Tag", "noindex");
-  if (!f) return res.status(404).send('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#14121c;color:#eee;text-align:center;padding:80px 20px"><h2>🎧</h2><p>这个分享链接已失效<br>This link is no longer available</p>');
+  if (!f || f.expired) return res.status(404).send('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#14121c;color:#eee;text-align:center;padding:80px 20px"><h2>🎧</h2>' + (f && f.expired ? '<p>这个分享链接已过期<br>This link has expired</p>' : '<p>这个分享链接已失效<br>This link is no longer available</p>'));
   const title = escHtml(f.item.title);
   res.send(`<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>🎧 ${title}</title><meta property="og:title" content="🎧 ${title}"><meta property="og:type" content="website">
