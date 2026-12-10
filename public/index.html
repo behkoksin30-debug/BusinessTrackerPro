@@ -1790,6 +1790,8 @@
   .audio-cats:empty { display:none; }
   .audio-chip { flex:0 0 auto; padding:7px 14px; border-radius:999px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--muted); font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }
   .audio-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .audio-item-btn.share { color:#25D366; }
+  .aedit-unshare { color:#e5484d !important; border-color:rgba(229,72,77,.5) !important; background:none !important; font-size:14px !important; }
   .acat-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--card-border); }
   .acat-row span { flex:1; font-size:14px; word-break:break-word; }
   .acat-row button { width:auto !important; margin:0 !important; padding:6px 10px !important; border:none !important; background:none !important; font-size:15px !important; color:var(--muted) !important; }
@@ -1825,7 +1827,7 @@
   .receipt-btn { flex:0 0 auto; padding:10px 14px; border-radius:12px; border:1px solid var(--accent); background:none; color:var(--accent); font-size:14px; font-weight:600; font-family:inherit; cursor:pointer; }
   .history-receipt-btn { margin-top:8px; padding:6px 12px; border-radius:10px; border:1px solid var(--accent); background:none; color:var(--accent); font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; }
   .rcpt-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:99999; display:flex; align-items:flex-end; justify-content:center; }
-  .rcpt-sheet { width:100%; max-width:480px; background:var(--card-bg, #fff); color:var(--text); border-radius:20px 20px 0 0; padding:18px 18px 24px; }
+  .rcpt-sheet { width:100%; max-width:480px; background:var(--card); color:var(--text); border:1px solid var(--card-border); border-bottom:none; border-radius:20px 20px 0 0; padding:18px 18px 24px; }
   .rcpt-sheet h4 { margin:0 0 12px; font-size:15px; text-align:center; }
   .rcpt-sheet button { display:block; width:100%; padding:13px 0; margin-bottom:8px; border-radius:12px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--text); font-size:15px; font-weight:600; font-family:inherit; cursor:pointer; }
   .rcpt-sheet button.rcpt-cancel { border:none; background:none; color:var(--muted); font-weight:500; margin-bottom:0; }
@@ -3717,6 +3719,10 @@ const I18N = {
     audioUploading: "上传中",
     audioCompressLabel: "自动压缩(64kbps 单声道,文件小很多)",
     audioProcessing: "压缩中…",
+    audioShareText: (title) => `🎧 ${title}`,
+    audioUnshare: "取消分享链接",
+    audioUnshareConfirm: "取消后,已发出去的链接会立刻失效。确定吗?",
+    audioShareFail: "生成分享链接失败",
     audioAll: "全部",
     audioUncat: "未分类",
     audioUploadCatLabel: "上传到分类",
@@ -4097,6 +4103,10 @@ const I18N = {
     audioUploading: "Uploading",
     audioCompressLabel: "Auto-compress (64kbps mono, much smaller)",
     audioProcessing: "Compressing…",
+    audioShareText: (title) => `🎧 ${title}`,
+    audioUnshare: "Stop sharing link",
+    audioUnshareConfirm: "The link you already sent will stop working immediately. Continue?",
+    audioShareFail: "Failed to create share link",
     audioAll: "All",
     audioUncat: "Uncategorized",
     audioUploadCatLabel: "Upload to category",
@@ -8192,6 +8202,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 9, date: "2026-12-10",
+    zh: ["Audio 可以分享到 WhatsApp", "每个音频旁边有分享按钮,点了会生成专属链接并打开 WhatsApp,对方不用登录就能直接听。在 ✎ 里可以取消分享链接。弹窗的颜色也跟深色主题协调了。"],
+    en: ["Share Audio via WhatsApp", "Each audio has a share button that creates a private link and opens WhatsApp. Anyone with the link can listen without logging in. You can stop sharing from ✎. Pop-up colors now match the dark theme."] },
   { id: 8, date: "2026-12-10",
     zh: ["新增 Audio 收听", "分页最右边多了耳机图标。上线可以上载音频(可自动压缩成小文件)、自己设定分类、重复的音频会自动拦截,开启开关后下线就能收听,播放速度可选 1、1.25、1.5、1.75、2,并记住听到哪里。"],
     en: ["Audio listening", "A headphone tab was added at the far right. Uplines can upload audio (optionally auto-compressed to a small file) and, when the switch is on, downlines can listen. Playback speeds 1, 1.25, 1.5, 1.75 and 2, and it remembers where you stopped."] },
@@ -8341,6 +8354,7 @@ function renderAudioView() {
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
           <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
+        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn share" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${it.shareToken ? "🔗" : "↗"}</button>` : ""}
         ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit">✎</button>
         <button type="button" class="audio-item-btn" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete">✕</button>` : ""}
       </div>`).join("");
@@ -8510,6 +8524,21 @@ function uploadAudioFile(file) {
   });
 }
 
+async function shareAudio(id) {
+  const item = audioInfo.items.find(i => i.id === id);
+  if (!item) return;
+  const s = t();
+  try {
+    const res = await fetch("/api/audio/" + id + "/share", { method: "POST" });
+    if (!res.ok) throw new Error();
+    const d = await res.json();
+    item.shareToken = d.shareToken;
+    const url = location.origin + "/s/" + d.shareToken;
+    window.open("https://wa.me/?text=" + encodeURIComponent(s.audioShareText(item.title) + "\n" + url), "_blank");
+    renderAudioView();
+  } catch (e) { alert(s.audioShareFail); }
+}
+
 function setAudioFilter(f) { audioFilter = f; renderAudioView(); }
 
 function showAudioNotice(msg) {
@@ -8539,9 +8568,15 @@ function openAudioEditSheet(id) {
     <input class="aedit-input" id="aeditTitle" value="${escapeAttr(item.title)}" />
     <label class="aedit-label">${escapeHtml(s.audioEditCat)}</label>
     <select class="aedit-select" id="aeditCat"><option value="">${escapeHtml(s.audioUncat)}</option>${cats.map(c => `<option value="${c.id}"${c.id === item.category ? " selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
+    ${item.shareToken ? `<button type="button" id="aeditUnshare" class="aedit-unshare" style="margin-top:14px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
     <button type="button" id="aeditSave" style="margin-top:14px;background:var(--accent);color:#fff;border:none;">${escapeHtml(s.audioSave)}</button>
     <button type="button" class="rcpt-cancel" id="aeditClose">${escapeHtml(s.audioClose)}</button>`);
   ov.querySelector("#aeditClose").onclick = () => ov.remove();
+  const unshareBtn = ov.querySelector("#aeditUnshare");
+  if (unshareBtn) unshareBtn.onclick = async () => {
+    if (!confirm(s.audioUnshareConfirm)) return;
+    try { const r = await fetch("/api/audio/" + id + "/share", { method: "DELETE" }); if (r.ok) { ov.remove(); loadAudioInfo(); } } catch (e) {}
+  };
   ov.querySelector("#aeditSave").onclick = async () => {
     const title = ov.querySelector("#aeditTitle").value.trim();
     const category = ov.querySelector("#aeditCat").value;
