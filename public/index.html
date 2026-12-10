@@ -1814,6 +1814,7 @@
   #ashChips { gap:8px; }
   #ashChips .audio-chip { width:auto !important; margin:0 !important; padding:8px 16px !important; background:var(--input-bg) !important; border:1px solid var(--input-border) !important; color:var(--muted) !important; }
   #ashChips .audio-chip.on { background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
+  .audio-chip-n { font-style:normal; font-weight:500; font-size:12px; opacity:.6; margin-left:6px; }
   .audio-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .audio-item-btn.ic { width:36px; height:36px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; margin-left:4px; }
   .audio-item-btn.ic svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
@@ -8466,9 +8467,9 @@ function renderAudioView() {
   upSel.value = (audioFilter !== "all" && audioFilter !== "__none") ? audioFilter : (cats.some(c => c.id === upPrev) ? upPrev : "");
   const hasUncat = audioInfo.items.some(i => !i.category);
   document.getElementById("audioCats").innerHTML = cats.length === 0 ? "" :
-    [`<button type="button" class="audio-chip${audioFilter === "all" ? " on" : ""}" onclick="setAudioFilter('all')">${escapeHtml(s.audioAll)}</button>`]
-      .concat(cats.map(c => `<button type="button" class="audio-chip${audioFilter === c.id ? " on" : ""}" onclick="setAudioFilter('${c.id}')">${escapeHtml(c.name)}</button>`))
-      .concat(hasUncat ? [`<button type="button" class="audio-chip${audioFilter === "__none" ? " on" : ""}" onclick="setAudioFilter('__none')">${escapeHtml(s.audioUncat)}</button>`] : []).join("");
+    [`<button type="button" class="audio-chip${audioFilter === "all" ? " on" : ""}" onclick="setAudioFilter('all')">${escapeHtml(s.audioAll)}<i class="audio-chip-n">${audioInfo.items.length}</i></button>`]
+      .concat(cats.map(c => `<button type="button" class="audio-chip${audioFilter === c.id ? " on" : ""}" onclick="setAudioFilter('${c.id}')">${escapeHtml(c.name)}<i class="audio-chip-n">${audioInfo.items.filter(i => i.category === c.id).length}</i></button>`))
+      .concat(hasUncat ? [`<button type="button" class="audio-chip${audioFilter === "__none" ? " on" : ""}" onclick="setAudioFilter('__none')">${escapeHtml(s.audioUncat)}<i class="audio-chip-n">${audioInfo.items.filter(i => !i.category).length}</i></button>`] : []).join("");
   const catName = (id) => { const c = cats.find(x => x.id === id); return c ? c.name : ""; };
   const shown = audioInfo.items.filter(i => audioFilter === "all" ? true : audioFilter === "__none" ? !i.category : i.category === audioFilter);
   const list = document.getElementById("audioList");
