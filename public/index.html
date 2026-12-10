@@ -1792,6 +1792,9 @@
   .audio-cats { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px; -webkit-overflow-scrolling:touch; }
   .audio-cats:empty { display:none; }
   .audio-chip { flex:0 0 auto; padding:7px 14px; border-radius:999px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--muted); font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }
+  #ashChips { gap:8px; }
+  #ashChips .audio-chip { width:auto !important; margin:0 !important; padding:8px 16px !important; background:var(--input-bg) !important; border:1px solid var(--input-border) !important; color:var(--muted) !important; }
+  #ashChips .audio-chip.on { background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
   .audio-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .audio-item-btn.share { color:#25D366; }
   .aedit-unshare { color:#e5484d !important; border-color:rgba(229,72,77,.5) !important; background:none !important; font-size:14px !important; }
@@ -3727,6 +3730,14 @@ const I18N = {
     audioCompressLabel: "自动压缩(64kbps 单声道,文件小很多)",
     audioProcessing: "压缩中…",
     audioShareText: (title) => `🎧 ${title}`,
+    audioShareTitle: "分享音频",
+    audioShareDuration: "链接有效期",
+    audioDays: (n) => `${n} 天`,
+    audioForever: "永久",
+    audioShareWA: "分享到 WhatsApp",
+    audioShareStatusPerm: "目前的链接:永久有效",
+    audioShareStatusUntil: (d) => `目前的链接:有效到 ${d}`,
+    audioShareStatusExpired: "目前的链接:已过期",
     audioUnshare: "取消分享链接",
     audioUnshareConfirm: "取消后,已发出去的链接会立刻失效。确定吗?",
     audioShareFail: "生成分享链接失败",
@@ -4117,6 +4128,14 @@ const I18N = {
     audioCompressLabel: "Auto-compress (64kbps mono, much smaller)",
     audioProcessing: "Compressing…",
     audioShareText: (title) => `🎧 ${title}`,
+    audioShareTitle: "Share audio",
+    audioShareDuration: "Link valid for",
+    audioDays: (n) => `${n} day${n > 1 ? "s" : ""}`,
+    audioForever: "Forever",
+    audioShareWA: "Share on WhatsApp",
+    audioShareStatusPerm: "Current link: never expires",
+    audioShareStatusUntil: (d) => `Current link: valid until ${d}`,
+    audioShareStatusExpired: "Current link: expired",
     audioUnshare: "Stop sharing link",
     audioUnshareConfirm: "The link you already sent will stop working immediately. Continue?",
     audioShareFail: "Failed to create share link",
@@ -8221,6 +8240,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 12, date: "2026-12-10",
+    zh: ["分享链接可以设有效期", "点分享按钮后可以选 1 天、3 天、7 天、30 天或永久,到期的链接会自动失效。"],
+    en: ["Share links can expire", "When sharing, choose 1, 3, 7, 30 days or forever. Expired links stop working automatically."] },
   { id: 11, date: "2026-12-10",
     zh: ["Audio 一键压缩", "没压缩的音频会标上红色「未压缩」,按「全部压缩」就会依次压成小文件(大约 30–50MB 一个)。压缩被打断时,服务器重启后会自动继续。"],
     en: ["One-tap Audio compression", "Uncompressed audio is tagged in red. Tap Compress all to shrink them one by one (roughly 30–50MB each). If compression is interrupted, it resumes automatically after a restart."] },
@@ -8392,7 +8414,7 @@ function renderAudioView() {
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
           <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${canManage && it.status !== "processing" && !it.compressed ? ` · <span class="audio-tag-raw">${escapeHtml(s.audioRawTag)}</span>` : ""}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
-        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn share" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${it.shareToken ? "🔗" : "↗"}</button>` : ""}
+        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn share" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? "🔗" : "↗"}</button>` : ""}
         ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit">✎</button>
         <button type="button" class="audio-item-btn" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete">✕</button>` : ""}
       </div>`).join("");
@@ -8591,19 +8613,50 @@ function uploadAudioFile(file) {
   });
 }
 
-async function shareAudio(id) {
+function audioShareActive(it) { return !!it.shareToken && (!it.shareExpires || it.shareExpires > Date.now()); }
+
+function shareAudio(id) {
   const item = audioInfo.items.find(i => i.id === id);
   if (!item) return;
   const s = t();
-  try {
-    const res = await fetch("/api/audio/" + id + "/share", { method: "POST" });
-    if (!res.ok) throw new Error();
-    const d = await res.json();
-    item.shareToken = d.shareToken;
-    const url = location.origin + "/s/" + d.shareToken;
-    window.open("https://wa.me/?text=" + encodeURIComponent(s.audioShareText(item.title) + "\n" + url), "_blank");
-    renderAudioView();
-  } catch (e) { alert(s.audioShareFail); }
+  const opts = [[1, s.audioDays(1)], [3, s.audioDays(3)], [7, s.audioDays(7)], [30, s.audioDays(30)], [0, s.audioForever]];
+  let days = 7;
+  let status = "";
+  if (item.shareToken) {
+    status = !item.shareExpires ? s.audioShareStatusPerm
+      : item.shareExpires > Date.now() ? s.audioShareStatusUntil(new Date(item.shareExpires).toLocaleDateString())
+      : s.audioShareStatusExpired;
+  }
+  const ov = audioSheet(`<h4>${escapeHtml(s.audioShareTitle)}</h4>
+    <div style="font-size:14px;font-weight:600;word-break:break-word;margin-bottom:4px;">${escapeHtml(item.title)}</div>
+    ${status ? `<div style="font-size:13px;color:var(--muted);margin-bottom:4px;">${escapeHtml(status)}</div>` : ""}
+    <label class="aedit-label">${escapeHtml(s.audioShareDuration)}</label>
+    <div class="audio-cats" id="ashChips" style="flex-wrap:wrap;overflow:visible;">${opts.map(o => `<button type="button" class="audio-chip${o[0] === days ? " on" : ""}" data-d="${o[0]}">${escapeHtml(o[1])}</button>`).join("")}</div>
+    <button type="button" id="ashGo" style="margin-top:10px;background:#25D366;color:#fff;border:none;">${escapeHtml(s.audioShareWA)}</button>
+    ${item.shareToken ? `<button type="button" id="ashStop" class="aedit-unshare" style="margin-top:10px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
+    <button type="button" class="rcpt-cancel" id="ashClose">${escapeHtml(s.audioClose)}</button>`);
+  ov.querySelector("#ashClose").onclick = () => ov.remove();
+  ov.querySelectorAll("#ashChips .audio-chip").forEach(btn => btn.onclick = () => {
+    days = parseInt(btn.dataset.d, 10);
+    ov.querySelectorAll("#ashChips .audio-chip").forEach(b => b.classList.toggle("on", b === btn));
+  });
+  const stop = ov.querySelector("#ashStop");
+  if (stop) stop.onclick = async () => {
+    if (!confirm(s.audioUnshareConfirm)) return;
+    try { const r = await fetch("/api/audio/" + id + "/share", { method: "DELETE" }); if (r.ok) { ov.remove(); loadAudioInfo(); } } catch (e) {}
+  };
+  ov.querySelector("#ashGo").onclick = async () => {
+    try {
+      const res = await fetch("/api/audio/" + id + "/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days }) });
+      if (!res.ok) throw new Error();
+      const d = await res.json();
+      item.shareToken = d.shareToken; item.shareExpires = d.shareExpires || 0;
+      const url = location.origin + "/s/" + d.shareToken;
+      ov.remove();
+      window.open("https://wa.me/?text=" + encodeURIComponent(s.audioShareText(item.title) + "\n" + url), "_blank");
+      renderAudioView();
+    } catch (e) { alert(s.audioShareFail); }
+  };
 }
 
 function setAudioFilter(f) { audioFilter = f; renderAudioView(); }
