@@ -783,13 +783,14 @@ function readAudioLib(username) {
     return {
       enabled: !!parsed.enabled,
       shareEnabled: !!parsed.shareEnabled,
+      uncatName: typeof parsed.uncatName === "string" ? parsed.uncatName.slice(0, 30) : "",
       items: Array.isArray(parsed.items) ? parsed.items.filter((i) => i && /^[a-f0-9]{16}$/.test(i.id || "")) : [],
       categories: Array.isArray(parsed.categories)
         ? parsed.categories.filter((c) => c && /^[a-f0-9]{8}$/.test(c.id || "") && c.name).map((c) => ({ id: c.id, name: String(c.name).slice(0, 40) }))
         : [],
     };
   } catch (e) {
-    return { enabled: false, shareEnabled: false, items: [], categories: [] };
+    return { enabled: false, shareEnabled: false, uncatName: "", items: [], categories: [] };
   }
 }
 function writeAudioLib(username, lib) {
@@ -902,6 +903,7 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
     canManage,
     enabled: lib.enabled,
     shareEnabled: lib.shareEnabled,
+    uncatName: canView ? lib.uncatName : "",
     canShare: canManage || (lib.enabled && lib.shareEnabled),
     canView,
     categories: canView ? lib.categories : [],
@@ -914,8 +916,9 @@ app.put("/api/audio/settings", authMiddleware, (req, res) => {
   const lib = readAudioLib(req.user.username);
   if (req.body && typeof req.body.enabled === "boolean") lib.enabled = req.body.enabled;
   if (req.body && typeof req.body.shareEnabled === "boolean") lib.shareEnabled = req.body.shareEnabled;
+  if (req.body && typeof req.body.uncatName === "string") lib.uncatName = req.body.uncatName.trim().slice(0, 30);
   writeAudioLib(req.user.username, lib);
-  res.json({ enabled: lib.enabled, shareEnabled: lib.shareEnabled });
+  res.json({ enabled: lib.enabled, shareEnabled: lib.shareEnabled, uncatName: lib.uncatName });
 });
 
 function normTitle(t) { return String(t || "").trim().toLowerCase(); }
