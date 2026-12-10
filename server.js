@@ -784,13 +784,15 @@ function readAudioLib(username) {
       enabled: !!parsed.enabled,
       shareEnabled: !!parsed.shareEnabled,
       uncatName: typeof parsed.uncatName === "string" ? parsed.uncatName.slice(0, 30) : "",
+      libToken: /^[a-f0-9]{24}$/.test(parsed.libToken || "") ? parsed.libToken : "",
+      libExpires: Number(parsed.libExpires) || 0,
       items: Array.isArray(parsed.items) ? parsed.items.filter((i) => i && /^[a-f0-9]{16}$/.test(i.id || "")) : [],
       categories: Array.isArray(parsed.categories)
         ? parsed.categories.filter((c) => c && /^[a-f0-9]{8}$/.test(c.id || "") && c.name).map((c) => ({ id: c.id, name: String(c.name).slice(0, 40) }))
         : [],
     };
   } catch (e) {
-    return { enabled: false, shareEnabled: false, uncatName: "", items: [], categories: [] };
+    return { enabled: false, shareEnabled: false, uncatName: "", libToken: "", libExpires: 0, items: [], categories: [] };
   }
 }
 function writeAudioLib(username, lib) {
@@ -904,6 +906,8 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
     enabled: lib.enabled,
     shareEnabled: lib.shareEnabled,
     uncatName: canView ? lib.uncatName : "",
+    libToken: canManage ? lib.libToken : "",
+    libExpires: canManage ? lib.libExpires : 0,
     canShare: canManage || (lib.enabled && lib.shareEnabled),
     canView,
     categories: canView ? lib.categories : [],
@@ -1191,6 +1195,142 @@ app.get("/api/audio/download/:id", (req, res) => {
   res.sendFile(filePath, (err) => { if (err && !res.headersSent) res.status(404).end(); });
 });
 
+
+
+const LIB_PAGE_HTML = String.raw`<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>🎧 Audio</title><meta property="og:title" content="🎧 Audio"><meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14121c;color:#f2f0f7;font-family:'Manrope','Noto Sans SC',sans-serif;padding:18px 14px 60px}
+.w{max-width:560px;margin:0 auto}h1{font-size:20px;margin:6px 4px 14px;display:flex;align-items:center;gap:8px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}
+.chip{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid #2f2c3d;background:#232030;color:#b5b1c4;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:inherit}
+.chip.on{background:#f07a2e;border-color:#f07a2e;color:#fff}.chip i{font-style:normal;font-weight:500;font-size:12px;opacity:.6;margin-left:6px}
+.it{background:#1c1a26;border:1px solid #2a2736;border-radius:14px;margin-bottom:8px}.it.cur{border-color:#f07a2e}
+.row{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer}.row .m{flex:1;min-width:0}.row .t{font-weight:700;font-size:14px;line-height:1.4;word-break:break-word}.row .s{font-size:12px;color:#9a96aa;margin-top:2px}
+.dl{width:36px;height:36px;border-radius:50%;background:rgba(80,140,255,.16);color:#6ea0ff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;text-decoration:none}
+.dl svg,.hp svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hp{width:22px;height:22px;color:#9a96aa;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.it.cur .hp{color:#f07a2e}
+.pl{padding:2px 14px 14px}input[type=range]{width:100%;accent-color:#f07a2e}.tm{display:flex;justify-content:space-between;font-size:12px;color:#9a96aa;margin-top:2px}
+.ctl{display:flex;align-items:center;justify-content:center;gap:20px;margin:12px 0 10px}.sk{background:none;border:none;color:#f2f0f7;font-size:13px;font-weight:700;cursor:pointer;width:52px;height:52px;border-radius:50%;font-family:inherit}
+.pp{width:64px;height:64px;border-radius:50%;border:none;background:#f07a2e;color:#fff;font-size:24px;cursor:pointer}
+.sp{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.sp button{padding:6px 11px;border-radius:999px;border:1px solid #2f2c3d;background:#232030;color:#b5b1c4;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}.sp button.on{background:#f07a2e;border-color:#f07a2e;color:#fff}
+.e{text-align:center;color:#9a96aa;padding:40px 0;font-size:14px}
+</style></head><body><div class="w"><h1>🎧 Audio</h1><div class="cats" id="cats"></div><div id="list"></div></div>
+<audio id="a" preload="none"></audio>
+<script>
+var T=location.pathname.split('/')[2],A=document.getElementById('a'),D=null,F='all',OPEN=null,CUR=null,SPD=1,SEEK=false;
+var HP='<svg class="hp" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M21 15a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2zM3 15a2 2 0 0 0 2 2h1v-5H5a2 2 0 0 0-2 2z"/></svg>';
+var DL='<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+function esc(x){return String(x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fs(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'}
+function fm(x){x=Math.floor(x||0);var h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=x%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+function un(){return (D.uncatName||'').trim()||'未分类'}
+function cn(id){var c=D.categories.filter(function(c){return c.id===id})[0];return c?c.name:''}
+function load(){fetch('/l/'+T+'/data').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;render()}).catch(function(){document.getElementById('list').innerHTML='<div class="e">这个分享链接已失效<br>This link is no longer available</div>'})}
+function setF(f){F=f;render()}
+function render(){
+  var it=D.items,cs=D.categories,hasU=it.some(function(i){return !i.category});
+  if(F!=='all'&&F!=='__none'&&!cs.some(function(c){return c.id===F}))F='all';
+  var h='';
+  if(cs.length){h+='<button class="chip'+(F==='all'?' on':'')+'" data-f="all">全部<i>'+it.length+'</i></button>';
+    cs.forEach(function(c){h+='<button class="chip'+(F===c.id?' on':'')+'" data-f="'+c.id+'">'+esc(c.name)+'<i>'+it.filter(function(i){return i.category===c.id}).length+'</i></button>'});
+    if(hasU)h+='<button class="chip'+(F==='__none'?' on':'')+'" data-f="__none">'+esc(un())+'<i>'+it.filter(function(i){return !i.category}).length+'</i></button>'}
+  document.getElementById('cats').innerHTML=h;
+  var sh=it.filter(function(i){return F==='all'?true:F==='__none'?!i.category:i.category===F});
+  if(!sh.length){document.getElementById('list').innerHTML='<div class="e">还没有音频<br>No audio yet</div>';return}
+  var pa=!A.paused&&!A.ended;
+  document.getElementById('list').innerHTML=sh.map(function(i){
+    var cat=i.category?cn(i.category):'';
+    var o=OPEN===i.id;
+    return '<div class="it'+(CUR===i.id?' cur':'')+'" data-id="'+i.id+'"><div class="row" data-open="'+i.id+'">'+HP+'<div class="m"><div class="t">'+esc(i.title)+'</div><div class="s">'+fs(i.size)+(cat?' · '+esc(cat):'')+'</div></div><a class="dl" href="/l/'+T+'/dl/'+i.id+'" download aria-label="Download" onclick="event.stopPropagation()">'+DL+'</a></div>'+
+      (o?'<div class="pl"><input type="range" id="sk" min="0" max="1" step="1" value="0"'+(CUR===i.id?'':' disabled')+'><div class="tm"><span id="ct">0:00</span><span id="tt">--:--</span></div><div class="ctl"><button class="sk" id="bk">⟲ 15</button><button class="pp" id="pp">'+(CUR===i.id&&pa?'⏸':'▶')+'</button><button class="sk" id="fw">15 ⟳</button></div><div class="sp" id="sp">'+[1,1.25,1.5,1.75,2].map(function(v){return '<button data-v="'+v+'" class="'+(v===SPD?'on':'')+'">'+v+'x</button>'}).join('')+'</div></div>':'')+'</div>'}).join('');
+  tick();
+}
+function tick(){var sk=document.getElementById('sk');if(!sk||OPEN!==CUR)return;var d=A.duration&&isFinite(A.duration)?A.duration:0;sk.max=Math.max(1,Math.floor(d));if(!SEEK)sk.value=Math.floor(A.currentTime||0);document.getElementById('ct').textContent=fm(SEEK?sk.value:A.currentTime);document.getElementById('tt').textContent=fm(d);var pp=document.getElementById('pp');if(pp)pp.textContent=(!A.paused&&!A.ended)?'⏸':'▶'}
+function start(id){CUR=id;A.pause();A.src='/l/'+T+'/file/'+id;A.playbackRate=SPD;A.play().catch(function(){});render()}
+document.addEventListener('click',function(e){
+  var c=e.target.closest('.chip');if(c){setF(c.getAttribute('data-f'));return}
+  var r=e.target.closest('[data-open]');if(r){var id=r.getAttribute('data-open');OPEN=OPEN===id?null:id;render();return}
+  var sp=e.target.closest('#sp button');if(sp){SPD=parseFloat(sp.getAttribute('data-v'));A.playbackRate=SPD;render();return}
+  if(e.target.closest('#pp')){if(OPEN!==CUR)start(OPEN);else if(A.paused)A.play();else A.pause();return}
+  if(e.target.closest('#bk')){if(OPEN===CUR)A.currentTime=Math.max(0,A.currentTime-15);return}
+  if(e.target.closest('#fw')){if(OPEN===CUR)A.currentTime=Math.min(A.duration||1e9,A.currentTime+15);return}
+});
+document.addEventListener('input',function(e){if(e.target.id==='sk'){SEEK=true;document.getElementById('ct').textContent=fm(e.target.value)}});
+document.addEventListener('change',function(e){if(e.target.id==='sk'){A.currentTime=+e.target.value;SEEK=false}});
+['timeupdate','loadedmetadata','play','pause','ended'].forEach(function(n){A.addEventListener(n,tick)});
+load();
+</script></body></html>`;
+
+// ---- 整个 Audio 页面的公开分享(只读:可听、可下载,不能改) ----
+app.post("/api/audio-library-share", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  const days = Number(req.body && req.body.days);
+  if (!lib.libToken) lib.libToken = crypto.randomBytes(12).toString("hex");
+  lib.libExpires = days > 0 && days <= 365 ? Date.now() + Math.round(days) * 86400000 : 0;
+  writeAudioLib(req.user.username, lib);
+  res.json({ libToken: lib.libToken, libExpires: lib.libExpires });
+});
+app.delete("/api/audio-library-share", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  lib.libToken = ""; lib.libExpires = 0;
+  writeAudioLib(req.user.username, lib);
+  res.json({ success: true });
+});
+function findSharedLibrary(token) {
+  if (!/^[a-f0-9]{24}$/.test(String(token))) return null;
+  for (const u of readUsers()) {
+    if (u.role !== "admin") continue;
+    const lib = readAudioLib(u.username);
+    if (lib.libToken && lib.libToken === token) {
+      if (lib.libExpires && Date.now() > lib.libExpires) return { expired: true };
+      return { owner: u.username, lib };
+    }
+  }
+  return null;
+}
+app.get("/l/:token/data", (req, res) => {
+  const f = findSharedLibrary(req.params.token);
+  if (!f || f.expired) return res.status(404).json({ error: "expired" });
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    uncatName: f.lib.uncatName || "",
+    categories: f.lib.categories,
+    items: f.lib.items.filter((i) => i.status !== "processing").map((i) => ({ id: i.id, title: i.title, size: i.size, category: i.category || "" })),
+  });
+});
+function sharedLibItem(req) {
+  const f = findSharedLibrary(req.params.token);
+  if (!f || f.expired || !/^[a-f0-9]{16}$/.test(req.params.id)) return null;
+  const item = f.lib.items.find((i) => i.id === req.params.id && i.status !== "processing");
+  return item ? { owner: f.owner, item } : null;
+}
+app.get("/l/:token/file/:id", (req, res) => {
+  const f = sharedLibItem(req);
+  if (!f) return res.status(404).end();
+  res.setHeader("Content-Type", AUDIO_MIME[f.item.ext] || "audio/mpeg");
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.sendFile(path.join(audioDir(f.owner), f.item.id + "." + f.item.ext), (err) => { if (err && !res.headersSent) res.status(404).end(); });
+});
+app.get("/l/:token/dl/:id", (req, res) => {
+  const f = sharedLibItem(req);
+  if (!f) return res.status(404).end();
+  const base = (String(f.item.title || "audio").replace(/[\\/:*?"<>|\r\n]+/g, " ").trim().slice(0, 80)) || "audio";
+  res.setHeader("Content-Type", AUDIO_MIME[f.item.ext] || "audio/mpeg");
+  res.setHeader("Content-Disposition", `attachment; filename="audio.${f.item.ext}"; filename*=UTF-8''${encodeURIComponent(base + "." + f.item.ext)}`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.sendFile(path.join(audioDir(f.owner), f.item.id + "." + f.item.ext), (err) => { if (err && !res.headersSent) res.status(404).end(); });
+});
+app.get("/l/:token", (req, res) => {
+  const f = findSharedLibrary(req.params.token);
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("X-Robots-Tag", "noindex");
+  if (!f || f.expired) return res.status(404).send('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#14121c;color:#eee;text-align:center;padding:80px 20px"><h2>🎧</h2>' + (f && f.expired ? '<p>这个分享链接已过期<br>This link has expired</p>' : '<p>这个分享链接已失效<br>This link is no longer available</p>'));
+  res.send(LIB_PAGE_HTML);
+});
 app.get("/api/prefs", authMiddleware, (req, res) => {
   const saved = readUserPrefs(req.user.username);
   res.json(saved || {});
