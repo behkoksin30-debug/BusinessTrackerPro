@@ -2382,6 +2382,8 @@
       <div class="audio-admin-card" id="audioAdminCard" style="display:none;">
         <div class="toggle-row"><span id="audioShareLabel">开放给下线收听</span><button class="switch" id="audioShareSwitch" type="button" aria-label="Share with downlines"></button></div>
         <p class="audio-share-hint" id="audioShareHint"></p>
+        <div class="toggle-row"><span id="audioLinkLabel">开放给下线分享</span><button class="switch" id="audioLinkSwitch" type="button" aria-label="Allow downlines to share"></button></div>
+        <p class="audio-share-hint" id="audioLinkHint"></p>
         <div class="audio-storage" id="audioStorage"></div>
         <div class="audio-cat-row"><span id="audioUploadCatLabel"></span><select id="audioUploadCategory" class="audio-cat-select"></select></div>
         <label class="audio-compress-row"><input type="checkbox" id="audioCompressChk" checked /><span id="audioCompressLabel"></span></label>
@@ -3731,6 +3733,9 @@ const I18N = {
     orderDoneLabel: "完成",
     audioShareLabel: "开放给下线收听",
     audioShareHint: "开启后,你的下线会看到 Audio 并可以收听;关闭就看不到。",
+    audioShareDownlineLinks: (n) => `下线发出的有效链接:${n} 个`,
+    audioLinkLabel: "开放给下线分享",
+    audioLinkHint: "开启后,下线可以把音频分享到 WhatsApp(链接最长 30 天)。需要先开放收听。",
     audioUploadBtn: "+ 上传音频",
     audioUploading: "上传中",
     audioCompressLabel: "自动压缩(64kbps 单声道,文件小很多)",
@@ -4129,6 +4134,9 @@ const I18N = {
     orderDoneLabel: "Done",
     audioShareLabel: "Share with downlines",
     audioShareHint: "When on, your downlines can see the Audio tab and listen. When off, they can't see it.",
+    audioShareDownlineLinks: (n) => `Active links from downlines: ${n}`,
+    audioLinkLabel: "Allow downlines to share",
+    audioLinkHint: "When on, downlines can share audio on WhatsApp (links last up to 30 days). Listening must be on.",
     audioUploadBtn: "+ Upload audio",
     audioUploading: "Uploading",
     audioCompressLabel: "Auto-compress (64kbps mono, much smaller)",
@@ -8246,6 +8254,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 13, date: "2026-12-10",
+    zh: ["Audio 可以开放给下线分享", "上线在 Audio 页面多了「开放给下线分享」开关。开了之后,下线也能把音频分享到 WhatsApp(链接最长 30 天)。"],
+    en: ["Let downlines share Audio", "A new Allow downlines to share switch on the Audio page. When on, downlines can share audio on WhatsApp (links last up to 30 days)."] },
   { id: 12, date: "2026-12-10",
     zh: ["分享链接可以设有效期", "点分享按钮后可以选 1 天、3 天、7 天、30 天或永久,到期的链接会自动失效。"],
     en: ["Share links can expire", "When sharing, choose 1, 3, 7, 30 days or forever. Expired links stop working automatically."] },
@@ -8378,6 +8389,9 @@ function renderAudioView() {
   document.getElementById("audioAdminCard").style.display = canManage ? "block" : "none";
   document.getElementById("audioShareLabel").textContent = s.audioShareLabel;
   document.getElementById("audioShareHint").textContent = s.audioShareHint;
+  document.getElementById("audioLinkLabel").textContent = s.audioLinkLabel;
+  document.getElementById("audioLinkHint").textContent = s.audioLinkHint;
+  document.getElementById("audioLinkSwitch").classList.toggle("on", !!audioInfo.shareEnabled);
   const stEl = document.getElementById("audioStorage");
   const totalBytes = audioInfo.items.reduce((a, i) => a + (i.size || 0), 0);
   stEl.innerHTML = s.audioStorageUsed(audioInfo.items.length, escapeHtml(fmtAudioSize(totalBytes))) +
@@ -8420,7 +8434,7 @@ function renderAudioView() {
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
           <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${canManage && it.status !== "processing" && !it.compressed ? ` · <span class="audio-tag-raw">${escapeHtml(s.audioRawTag)}</span>` : ""}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
-        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic share${audioShareActive(it) ? " on" : ""}" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'}</button>` : ""}
+        ${(canManage || audioInfo.canShare) && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic share${audioShareActive(it) ? " on" : ""}" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'}</button>` : ""}
         ${canManage ? `<button type="button" class="audio-item-btn ic edit" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit"><svg viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
         <button type="button" class="audio-item-btn ic del" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>` : ""}
       </div>`).join("");
@@ -8563,6 +8577,14 @@ document.getElementById("audioShareSwitch").addEventListener("click", async () =
   } catch (e) {}
 });
 
+document.getElementById("audioLinkSwitch").addEventListener("click", async () => {
+  const next = !audioInfo.shareEnabled;
+  try {
+    const res = await fetch("/api/audio/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shareEnabled: next }) });
+    if (res.ok) { audioInfo.shareEnabled = next; renderAudioView(); }
+  } catch (e) {}
+});
+
 document.getElementById("audioUploadBtn").addEventListener("click", () => document.getElementById("audioFileInput").click());
 document.getElementById("audioFileInput").addEventListener("change", async (e) => {
   const files = Array.from(e.target.files || []);
@@ -8625,21 +8647,24 @@ function shareAudio(id) {
   const item = audioInfo.items.find(i => i.id === id);
   if (!item) return;
   const s = t();
-  const opts = [[1, s.audioDays(1)], [3, s.audioDays(3)], [7, s.audioDays(7)], [30, s.audioDays(30)], [0, s.audioForever]];
+  const opts = [[1, s.audioDays(1)], [3, s.audioDays(3)], [7, s.audioDays(7)], [30, s.audioDays(30)]];
+  if (audioInfo.canManage) opts.push([0, s.audioForever]);
   let days = 7;
   let status = "";
-  if (item.shareToken) {
-    status = !item.shareExpires ? s.audioShareStatusPerm
+  const hasAny = audioInfo.canManage && (item.shareToken || item.linkCount > 0);
+  if (audioInfo.canManage && item.linkCount > 0) status = s.audioShareDownlineLinks(item.linkCount);
+  if (audioInfo.canManage && item.shareToken) {
+    status += (status ? "\n" : "") + (!item.shareExpires ? s.audioShareStatusPerm
       : item.shareExpires > Date.now() ? s.audioShareStatusUntil(new Date(item.shareExpires).toLocaleDateString())
-      : s.audioShareStatusExpired;
+      : s.audioShareStatusExpired);
   }
   const ov = audioSheet(`<h4>${escapeHtml(s.audioShareTitle)}</h4>
     <div style="font-size:14px;font-weight:600;word-break:break-word;margin-bottom:4px;">${escapeHtml(item.title)}</div>
-    ${status ? `<div style="font-size:13px;color:var(--muted);margin-bottom:4px;">${escapeHtml(status)}</div>` : ""}
+    ${status ? `<div style="font-size:13px;color:var(--muted);margin-bottom:4px;white-space:pre-line;">${escapeHtml(status)}</div>` : ""}
     <label class="aedit-label">${escapeHtml(s.audioShareDuration)}</label>
     <div class="audio-cats" id="ashChips" style="flex-wrap:wrap;overflow:visible;">${opts.map(o => `<button type="button" class="audio-chip${o[0] === days ? " on" : ""}" data-d="${o[0]}">${escapeHtml(o[1])}</button>`).join("")}</div>
     <button type="button" id="ashGo" style="margin-top:10px;background:#25D366;color:#fff;border:none;">${escapeHtml(s.audioShareWA)}</button>
-    ${item.shareToken ? `<button type="button" id="ashStop" class="aedit-unshare" style="margin-top:10px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
+    ${hasAny ? `<button type="button" id="ashStop" class="aedit-unshare" style="margin-top:10px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
     <button type="button" class="rcpt-cancel" id="ashClose">${escapeHtml(s.audioClose)}</button>`);
   ov.querySelector("#ashClose").onclick = () => ov.remove();
   ov.querySelectorAll("#ashChips .audio-chip").forEach(btn => btn.onclick = () => {
@@ -8656,7 +8681,7 @@ function shareAudio(id) {
       const res = await fetch("/api/audio/" + id + "/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days }) });
       if (!res.ok) throw new Error();
       const d = await res.json();
-      item.shareToken = d.shareToken; item.shareExpires = d.shareExpires || 0;
+      if (audioInfo.canManage) { item.shareToken = d.shareToken; item.shareExpires = d.shareExpires || 0; }
       const url = location.origin + "/s/" + d.shareToken;
       ov.remove();
       window.open("https://wa.me/?text=" + encodeURIComponent(s.audioShareText(item.title) + "\n" + url), "_blank");
@@ -8694,7 +8719,7 @@ function openAudioEditSheet(id) {
     <input class="aedit-input" id="aeditTitle" value="${escapeAttr(item.title)}" />
     <label class="aedit-label">${escapeHtml(s.audioEditCat)}</label>
     <select class="aedit-select" id="aeditCat"><option value="">${escapeHtml(s.audioUncat)}</option>${cats.map(c => `<option value="${c.id}"${c.id === item.category ? " selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
-    ${item.shareToken ? `<button type="button" id="aeditUnshare" class="aedit-unshare" style="margin-top:14px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
+    ${(item.shareToken || item.linkCount > 0) ? `<button type="button" id="aeditUnshare" class="aedit-unshare" style="margin-top:14px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
     <button type="button" id="aeditSave" style="margin-top:14px;background:var(--accent);color:#fff;border:none;">${escapeHtml(s.audioSave)}</button>
     <button type="button" class="rcpt-cancel" id="aeditClose">${escapeHtml(s.audioClose)}</button>`);
   ov.querySelector("#aeditClose").onclick = () => ov.remove();
