@@ -1171,6 +1171,26 @@ app.get("/api/audio/file/:owner/:id", (req, res) => {
   res.sendFile(filePath, (err) => { if (err && !res.headersSent) res.status(404).end(); });
 });
 
+// 下载音频(只有拥有者/管理员)
+app.get("/api/audio/download/:id", (req, res) => {
+  const header = req.headers["authorization"] || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : String(req.query.token || "");
+  const username = token ? sessions[token] : null;
+  const user = username ? findUser(username) : null;
+  if (!user) return res.status(401).json({ error: "未登录或登录已过期" });
+  if (user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  if (!/^[a-f0-9]{16}$/.test(req.params.id)) return res.status(400).end();
+  const item = readAudioLib(user.username).items.find((i) => i.id === req.params.id);
+  if (!item || item.status === "processing") return res.status(404).end();
+  const filePath = path.join(audioDir(user.username), item.id + "." + item.ext);
+  const base = (String(item.title || "audio").replace(/[\\/:*?"<>|\r\n]+/g, " ").trim().slice(0, 80)) || "audio";
+  const fname = base + "." + item.ext;
+  res.setHeader("Content-Type", AUDIO_MIME[item.ext] || "audio/mpeg");
+  res.setHeader("Content-Disposition", `attachment; filename="audio.${item.ext}"; filename*=UTF-8''${encodeURIComponent(fname)}`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.sendFile(filePath, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+});
+
 app.get("/api/prefs", authMiddleware, (req, res) => {
   const saved = readUserPrefs(req.user.username);
   res.json(saved || {});
