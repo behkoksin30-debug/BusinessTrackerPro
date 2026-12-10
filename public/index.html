@@ -8406,8 +8406,19 @@ function updateAudioPlayerUI() {
   const card = document.getElementById("audioPlayerCard");
   const item = audioInfo.items.find(i => i.id === audioCurrentId);
   const inList = card.parentElement && card.parentElement.id === "audioList";
-  card.style.display = (item && audioOpenId === audioCurrentId && inList) ? "block" : "none";
-  if (!item || card.style.display === "none") return;
+  const openItem = audioInfo.items.find(i => i.id === audioOpenId);
+  card.style.display = (openItem && inList) ? "block" : "none";
+  if (!openItem || !inList) return;
+  if (audioOpenId !== audioCurrentId) { // 展开的这个还没加载:等按 ▶ 才切换
+    document.getElementById("audioNowTitle").textContent = openItem.title;
+    document.getElementById("audioPlayBtn").innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    const sk = document.getElementById("audioSeek");
+    sk.max = 1; sk.value = 0; sk.disabled = true;
+    document.getElementById("audioCurTime").textContent = "0:00";
+    document.getElementById("audioTotalTime").textContent = "--:--";
+    return;
+  }
+  document.getElementById("audioSeek").disabled = false;
   document.getElementById("audioNowTitle").textContent = item.title;
   const playing = !audioEl.paused && !audioEl.ended;
   document.getElementById("audioPlayBtn").innerHTML = playing
@@ -8429,11 +8440,9 @@ function saveAudioPosition(force) {
   audioLS("audioPos:" + audioCurrentId, Math.floor(audioEl.currentTime || 0));
 }
 
-function selectAudio(id) {
+function loadAudio(id) {
   const item = audioInfo.items.find(i => i.id === id);
   if (!item) return;
-  if (audioOpenId === id) { audioOpenId = null; renderAudioView(); return; } // 再点一次就收起(声音继续)
-  if (audioCurrentId === id) { audioOpenId = id; renderAudioView(); scrollToAudioCard(); return; }
   saveAudioPosition(true);
   audioEl.pause();
   audioOpenId = id;
@@ -8450,6 +8459,15 @@ function selectAudio(id) {
   if ("mediaSession" in navigator) {
     try { navigator.mediaSession.metadata = new MediaMetadata({ title: item.title, artist: "Audio" }); } catch (e) {}
   }
+}
+function selectAudio(id) {
+  const item = audioInfo.items.find(i => i.id === id);
+  if (!item) return;
+  if (audioOpenId === id) { audioOpenId = null; renderAudioView(); return; } // 再点一次就收起(声音继续)
+  const playing = audioCurrentId && !audioEl.paused && !audioEl.ended;
+  if (audioCurrentId === id) { audioOpenId = id; }
+  else if (playing) { audioOpenId = id; } // 正在播放别的:继续播,只展开,按 ▶ 才切换
+  else loadAudio(id);
   renderAudioView();
   scrollToAudioCard();
 }
@@ -8458,11 +8476,12 @@ function scrollToAudioCard() {
   if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function toggleAudioPlay() {
+  if (audioOpenId && audioOpenId !== audioCurrentId) { loadAudio(audioOpenId); audioEl.play().catch(() => {}); renderAudioView(); return; }
   if (!audioCurrentId) return;
   if (audioEl.paused) audioEl.play().catch(() => {}); else audioEl.pause();
 }
 function skipAudio(delta) {
-  if (!audioCurrentId) return;
+  if (!audioCurrentId || (audioOpenId && audioOpenId !== audioCurrentId)) return;
   const dur = audioEl.duration && isFinite(audioEl.duration) ? audioEl.duration : Infinity;
   audioEl.currentTime = Math.max(0, Math.min(dur, (audioEl.currentTime || 0) + delta));
 }
