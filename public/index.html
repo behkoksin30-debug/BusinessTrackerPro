@@ -8463,13 +8463,13 @@ function renderAudioView() {
   caBtn.dataset.count = rawCount;
   const upSel = document.getElementById("audioUploadCategory");
   const upPrev = upSel.value;
-  upSel.innerHTML = `<option value="">${escapeHtml(s.audioCatPrefix + s.audioUncat)}</option>` + cats.map(c => `<option value="${c.id}">${escapeHtml(s.audioCatPrefix + c.name)}</option>`).join("");
+  upSel.innerHTML = `<option value="">${escapeHtml(s.audioCatPrefix + uncatLabel())}</option>` + cats.map(c => `<option value="${c.id}">${escapeHtml(s.audioCatPrefix + c.name)}</option>`).join("");
   upSel.value = (audioFilter !== "all" && audioFilter !== "__none") ? audioFilter : (cats.some(c => c.id === upPrev) ? upPrev : "");
   const hasUncat = audioInfo.items.some(i => !i.category);
   document.getElementById("audioCats").innerHTML = cats.length === 0 ? "" :
     [`<button type="button" class="audio-chip${audioFilter === "all" ? " on" : ""}" onclick="setAudioFilter('all')">${escapeHtml(s.audioAll)}<i class="audio-chip-n">${audioInfo.items.length}</i></button>`]
       .concat(cats.map(c => `<button type="button" class="audio-chip${audioFilter === c.id ? " on" : ""}" onclick="setAudioFilter('${c.id}')">${escapeHtml(c.name)}<i class="audio-chip-n">${audioInfo.items.filter(i => i.category === c.id).length}</i></button>`))
-      .concat(hasUncat ? [`<button type="button" class="audio-chip${audioFilter === "__none" ? " on" : ""}" onclick="setAudioFilter('__none')">${escapeHtml(s.audioUncat)}<i class="audio-chip-n">${audioInfo.items.filter(i => !i.category).length}</i></button>`] : []).join("");
+      .concat(hasUncat ? [`<button type="button" class="audio-chip${audioFilter === "__none" ? " on" : ""}" onclick="setAudioFilter('__none')">${escapeHtml(uncatLabel())}<i class="audio-chip-n">${audioInfo.items.filter(i => !i.category).length}</i></button>`] : []).join("");
   const catName = (id) => { const c = cats.find(x => x.id === id); return c ? c.name : ""; };
   const shown = audioInfo.items.filter(i => audioFilter === "all" ? true : audioFilter === "__none" ? !i.category : i.category === audioFilter);
   const list = document.getElementById("audioList");
@@ -8745,6 +8745,8 @@ function shareAudio(id) {
   };
 }
 
+function uncatLabel() { return (audioInfo.uncatName && audioInfo.uncatName.trim()) || t().audioUncat; }
+
 function setAudioFilter(f) { audioFilter = f; renderAudioView(); }
 
 function showAudioNotice(msg) {
@@ -8773,7 +8775,7 @@ function openAudioEditSheet(id) {
     <label class="aedit-label">${escapeHtml(s.audioEditName)}</label>
     <input class="aedit-input" id="aeditTitle" value="${escapeAttr(item.title)}" />
     <label class="aedit-label">${escapeHtml(s.audioEditCat)}</label>
-    <select class="aedit-select" id="aeditCat"><option value="">${escapeHtml(s.audioUncat)}</option>${cats.map(c => `<option value="${c.id}"${c.id === item.category ? " selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
+    <select class="aedit-select" id="aeditCat"><option value="">${escapeHtml(uncatLabel())}</option>${cats.map(c => `<option value="${c.id}"${c.id === item.category ? " selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
     ${(item.shareToken || item.linkCount > 0) ? `<button type="button" id="aeditUnshare" class="aedit-unshare" style="margin-top:14px;">${escapeHtml(s.audioUnshare)}</button>` : ""}
     <button type="button" id="aeditSave" style="margin-top:14px;background:var(--accent);color:#fff;border:none;">${escapeHtml(s.audioSave)}</button>
     <button type="button" class="rcpt-cancel" id="aeditClose">${escapeHtml(s.audioClose)}</button>`);
@@ -8798,6 +8800,8 @@ function openAudioCategorySheet() {
   const draw = () => {
     const cats = audioInfo.categories || [];
     ov.querySelector(".rcpt-sheet").innerHTML = `<h4>${escapeHtml(s.audioCatsTitle)}</h4>
+      <div class="acat-row"><span>${escapeHtml(uncatLabel())}</span>
+        <button type="button" data-act="rename-uncat" data-id="_">✎</button><button type="button" style="visibility:hidden;" tabindex="-1">✕</button></div>
       ${cats.map(c => `<div class="acat-row"><span>${escapeHtml(c.name)}</span>
         <button type="button" data-act="rename" data-id="${c.id}">✎</button>
         <button type="button" data-act="del" data-id="${c.id}">✕</button></div>`).join("")}
@@ -8824,6 +8828,11 @@ function openAudioCategorySheet() {
     }
     const act = el.getAttribute && el.getAttribute("data-act"), cid = el.getAttribute && el.getAttribute("data-id");
     if (!act) return;
+    if (act === "rename-uncat") {
+      const name = prompt(s.audioCatRename, uncatLabel());
+      if (name !== null && await apiCall("/api/audio/settings", "PUT", { uncatName: name.trim() })) { audioInfo.uncatName = name.trim(); await reload(); renderAudioView(); }
+      return;
+    }
     const cat = (audioInfo.categories || []).find(c => c.id === cid);
     if (!cat) return;
     if (act === "rename") {
