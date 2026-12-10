@@ -1820,6 +1820,14 @@
   .audio-item-btn.ic svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .audio-item-btn.ic.share { background:rgba(37,211,102,.16); color:#25D366; }
   .audio-item-btn.ic.share.on { background:#25D366; color:#fff; }
+  .audio-item-btn.more { width:40px; height:40px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; color:var(--text); }
+  .audio-item-btn.more:hover { color:var(--accent); }
+  .audio-menu { position:fixed; z-index:9999; min-width:170px; background:var(--card); border:1px solid var(--card-border); border-radius:12px; padding:6px; box-shadow:0 8px 24px rgba(0,0,0,.35); }
+  .audio-menu button { display:flex; align-items:center; gap:12px; width:100%; padding:11px 10px; border:none; background:none; color:var(--text); font-size:14px; font-family:inherit; text-align:left; border-radius:8px; cursor:pointer; }
+  .audio-menu button:active { background:var(--input-bg); }
+  .audio-menu svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+  .audio-menu .m-dl svg { stroke:#6ea0ff; } .audio-menu .m-sh svg { stroke:#25D366; } .audio-menu .m-del { color:#f0585d; }
+  .audio-menu hr { border:none; border-top:1px solid var(--card-border); margin:4px 6px; }
   .audio-item-btn.ic.dl { background:rgba(80,140,255,.16); color:#6ea0ff; }
   .audio-item-btn.ic.edit { background:rgba(128,128,150,.18); color:var(--text); }
   .audio-item-btn.ic.del { background:rgba(229,72,77,.16); color:#f0585d; }
@@ -3797,6 +3805,10 @@ const I18N = {
     audioCompressAll: (n) => `全部压缩 · ${n}`,
     audioCompressConfirm: (n) => `把 ${n} 个未压缩的音频压缩成小文件?\n一次压缩一个,每个大约几分钟,压缩期间这些音频暂时不能播放。压缩后原文件会被删除。`,
     audioCompressStarted: (n) => `已开始压缩 ${n} 个音频,完成后会自动变成可播放。`,
+    audioMenuDownload: "下载",
+    audioMenuShare: "分享",
+    audioMenuEdit: "编辑",
+    audioMenuDelete: "删除",
     audioAll: "全部",
     audioUncat: "未分类",
     audioUploadCatLabel: "上传到分类",
@@ -4203,6 +4215,10 @@ const I18N = {
     audioCompressAll: (n) => `Compress all · ${n}`,
     audioCompressConfirm: (n) => `Compress ${n} uncompressed audio file(s)?\nOne at a time, a few minutes each. They can't be played while compressing. The originals are deleted afterwards.`,
     audioCompressStarted: (n) => `Compressing ${n} audio file(s). They become playable again when done.`,
+    audioMenuDownload: "Download",
+    audioMenuShare: "Share",
+    audioMenuEdit: "Edit",
+    audioMenuDelete: "Delete",
     audioAll: "All",
     audioUncat: "Uncategorized",
     audioUploadCatLabel: "Upload to category",
@@ -8298,6 +8314,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 16, date: "2026-12-10",
+    zh: ["Audio 列表更整齐", "每个音频右边只有一个「⋯」,点了才出现下载、分享、编辑、删除。"],
+    en: ["Tidier Audio list", "Each audio now has a single ⋯ button. Tap it to see Download, Share, Edit and Delete."] },
   { id: 15, date: "2026-12-10",
     zh: ["Audio 可以下载", "每个音频旁边多了下载按钮,点了就把音频存到手机。只有你(上线)看得到。"],
     en: ["Download Audio", "Each audio now has a download button that saves it to your phone. Only you (the upline) can see it."] },
@@ -8489,10 +8508,7 @@ function renderAudioView() {
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
           <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${canManage && it.status !== "processing" && !it.compressed ? ` · <span class="audio-tag-raw">${escapeHtml(s.audioRawTag)}</span>` : ""}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
-        ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic dl" onclick="event.stopPropagation();downloadAudio('${it.id}')" aria-label="Download"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>` : ""}
-        ${(canManage || audioInfo.canShare) && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic share${audioShareActive(it) ? " on" : ""}" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${audioShareActive(it) ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'}</button>` : ""}
-        ${canManage ? `<button type="button" class="audio-item-btn ic edit" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit"><svg viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
-        <button type="button" class="audio-item-btn ic del" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>` : ""}
+        ${canManage ? `<button type="button" class="audio-item-btn more" onclick="event.stopPropagation();openAudioMenu('${it.id}', this)" aria-label="More"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>` : (audioInfo.canShare && it.status !== "processing" ? `<button type="button" class="audio-item-btn ic share" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>` : "")}
       </div>`).join("");
     const openEl = audioOpenId ? list.querySelector(`.audio-item[data-aid="${audioOpenId}"]`) : null;
     if (openEl) openEl.after(playerCard);
@@ -8748,6 +8764,42 @@ function shareAudio(id) {
       renderAudioView();
     } catch (e) { alert(s.audioShareFail); }
   };
+}
+
+function closeAudioMenu() { document.querySelectorAll(".audio-menu").forEach(m => m.remove()); }
+document.addEventListener("click", (e) => { if (!e.target.closest(".audio-menu") && !e.target.closest(".audio-item-btn.more")) closeAudioMenu(); });
+window.addEventListener("resize", closeAudioMenu);
+window.addEventListener("scroll", closeAudioMenu, true);
+
+function openAudioMenu(id, btn) {
+  const existed = document.querySelector(".audio-menu");
+  closeAudioMenu();
+  if (existed && existed.dataset.id === id) return; // 再点一次三点就收起
+  const item = audioInfo.items.find(i => i.id === id);
+  if (!item) return;
+  const s = t();
+  const ready = item.status !== "processing";
+  const I = {
+    dl: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    sh: audioShareActive(item) ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
+    ed: '<svg viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+    del: '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
+  };
+  const m = document.createElement("div");
+  m.className = "audio-menu"; m.dataset.id = id;
+  m.innerHTML = (ready ? `<button type="button" class="m-dl" data-a="dl">${I.dl}${escapeHtml(s.audioMenuDownload)}</button><button type="button" class="m-sh" data-a="sh">${I.sh}${escapeHtml(s.audioMenuShare)}</button>` : "") +
+    `<button type="button" data-a="ed">${I.ed}${escapeHtml(s.audioMenuEdit)}</button><hr><button type="button" class="m-del" data-a="del">${I.del}${escapeHtml(s.audioMenuDelete)}</button>`;
+  m.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    closeAudioMenu();
+    const a = b.dataset.a;
+    if (a === "dl") downloadAudio(id); else if (a === "sh") shareAudio(id); else if (a === "ed") openAudioEditSheet(id); else if (a === "del") deleteAudio(id);
+  });
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+  const top = (r.bottom + 6 + mh > window.innerHeight) ? Math.max(8, r.top - mh - 6) : r.bottom + 6;
+  m.style.top = top + "px";
+  m.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)) + "px";
 }
 
 function downloadAudio(id) {
