@@ -1788,6 +1788,7 @@
   .audio-cat-select { flex:1; max-width:60%; padding:8px 10px; border-radius:10px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--text); font-family:inherit; font-size:13px; }
   .audio-notice { margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(229,72,77,.12); border:1px solid rgba(229,72,77,.5); color:#e5484d; font-size:13px; line-height:1.5; white-space:pre-line; }
   .audio-manage-cats { width:100%; margin-top:10px; padding:9px 0; border-radius:10px; border:1px solid var(--input-border); background:none; color:var(--muted); font-size:13px; font-family:inherit; cursor:pointer; }
+  .audio-tag-raw { color:#e5484d; font-weight:600; }
   .audio-cats { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px; -webkit-overflow-scrolling:touch; }
   .audio-cats:empty { display:none; }
   .audio-chip { flex:0 0 auto; padding:7px 14px; border-radius:999px; border:1px solid var(--input-border); background:var(--input-bg); color:var(--muted); font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }
@@ -2381,6 +2382,7 @@
         <div class="audio-progress-text" id="audioProgressText"></div>
         <div class="audio-notice" id="audioNotice" style="display:none;"></div>
         <button class="audio-manage-cats" id="audioManageCatsBtn" type="button"></button>
+        <button class="audio-manage-cats" id="audioCompressAllBtn" type="button" style="display:none;"></button>
       </div>
       <div class="audio-player-card" id="audioPlayerCard" style="display:none;">
         <div class="audio-now" id="audioNowTitle"></div>
@@ -3730,6 +3732,10 @@ const I18N = {
     audioShareFail: "生成分享链接失败",
     audioStorageUsed: (n, size) => `Audio 共 ${n} 个,占用 <b>${size}</b>`,
     audioStorageDisk: (free, total) => `Volume 剩余 ${free} / 共 ${total}`,
+    audioRawTag: "未压缩",
+    audioCompressAll: (n) => `全部压缩(${n} 个未压缩)`,
+    audioCompressConfirm: (n) => `把 ${n} 个未压缩的音频压缩成小文件?\n一次压缩一个,每个大约几分钟,压缩期间这些音频暂时不能播放。压缩后原文件会被删除。`,
+    audioCompressStarted: (n) => `已开始压缩 ${n} 个音频,完成后会自动变成可播放。`,
     audioAll: "全部",
     audioUncat: "未分类",
     audioUploadCatLabel: "上传到分类",
@@ -4116,6 +4122,10 @@ const I18N = {
     audioShareFail: "Failed to create share link",
     audioStorageUsed: (n, size) => `${n} audio file(s), using <b>${size}</b>`,
     audioStorageDisk: (free, total) => `Volume free ${free} of ${total}`,
+    audioRawTag: "Uncompressed",
+    audioCompressAll: (n) => `Compress all (${n} uncompressed)`,
+    audioCompressConfirm: (n) => `Compress ${n} uncompressed audio file(s)?\nOne at a time, a few minutes each. They can't be played while compressing. The originals are deleted afterwards.`,
+    audioCompressStarted: (n) => `Compressing ${n} audio file(s). They become playable again when done.`,
     audioAll: "All",
     audioUncat: "Uncategorized",
     audioUploadCatLabel: "Upload to category",
@@ -8211,6 +8221,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 11, date: "2026-12-10",
+    zh: ["Audio 一键压缩", "没压缩的音频会标上红色「未压缩」,按「全部压缩」就会依次压成小文件(大约 30–50MB 一个)。压缩被打断时,服务器重启后会自动继续。"],
+    en: ["One-tap Audio compression", "Uncompressed audio is tagged in red. Tap Compress all to shrink them one by one (roughly 30–50MB each). If compression is interrupted, it resumes automatically after a restart."] },
   { id: 10, date: "2026-12-10",
     zh: ["Audio 支持更大的文件,并显示占用容量", "音频或视频(mp4)上限提高到 2GB,上传后自动压缩成小文件。Audio 页面最上面会显示一共占用多少容量和 Volume 还剩多少。"],
     en: ["Bigger Audio files and storage usage", "The upload limit is now 2GB (audio or mp4 video), auto-compressed after upload. The Audio page now shows total space used and how much Volume space is left."] },
@@ -8350,6 +8363,11 @@ function renderAudioView() {
   if (audioFilter !== "all" && audioFilter !== "__none" && !cats.some(c => c.id === audioFilter)) audioFilter = "all";
   document.getElementById("audioUploadCatLabel").textContent = s.audioUploadCatLabel;
   document.getElementById("audioManageCatsBtn").textContent = s.audioManageCats;
+  const rawCount = audioInfo.items.filter(i => i.status !== "processing" && !i.compressed).length;
+  const caBtn = document.getElementById("audioCompressAllBtn");
+  caBtn.style.display = rawCount ? "" : "none";
+  caBtn.textContent = s.audioCompressAll(rawCount);
+  caBtn.dataset.count = rawCount;
   const upSel = document.getElementById("audioUploadCategory");
   const upPrev = upSel.value;
   upSel.innerHTML = `<option value="">${escapeHtml(s.audioUncat)}</option>` + cats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
@@ -8372,7 +8390,7 @@ function renderAudioView() {
         <span style="font-size:20px;">${it.status === "processing" ? "⏳" : (it.id === audioCurrentId && !audioEl.paused ? "🔊" : "🎧")}</span>
         <div class="audio-item-main">
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
-          <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
+          <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}${canManage && it.status !== "processing" && !it.compressed ? ` · <span class="audio-tag-raw">${escapeHtml(s.audioRawTag)}</span>` : ""}${catName(it.category) ? " · " + escapeHtml(catName(it.category)) : ""}</div>
         </div>
         ${canManage && it.status !== "processing" ? `<button type="button" class="audio-item-btn share" onclick="event.stopPropagation();shareAudio('${it.id}')" aria-label="Share">${it.shareToken ? "🔗" : "↗"}</button>` : ""}
         ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();openAudioEditSheet('${it.id}')" aria-label="Edit">✎</button>
@@ -8678,6 +8696,20 @@ function openAudioCategorySheet() {
   });
 }
 document.getElementById("audioManageCatsBtn").addEventListener("click", openAudioCategorySheet);
+document.getElementById("audioCompressAllBtn").addEventListener("click", async () => {
+  const s = t();
+  const n = parseInt(document.getElementById("audioCompressAllBtn").dataset.count, 10) || 0;
+  if (!n || !confirm(s.audioCompressConfirm(n))) return;
+  try {
+    const res = await fetch("/api/audio/compress-all", { method: "POST" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { alert(d.error || "Error"); return; }
+    if (audioCurrentId) { audioEl.pause(); audioEl.removeAttribute("src"); audioCurrentId = null; audioOpenId = null; }
+    showAudioNotice("");
+    await loadAudioInfo();
+    alert(s.audioCompressStarted(d.count));
+  } catch (e) {}
+});
 
 async function deleteAudio(id) {
   const item = audioInfo.items.find(i => i.id === id);
