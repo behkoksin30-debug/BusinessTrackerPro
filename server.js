@@ -783,9 +783,12 @@ function readAudioLib(username) {
     return {
       enabled: !!parsed.enabled,
       items: Array.isArray(parsed.items) ? parsed.items.filter((i) => i && /^[a-f0-9]{16}$/.test(i.id || "")) : [],
+      categories: Array.isArray(parsed.categories)
+        ? parsed.categories.filter((c) => c && /^[a-f0-9]{8}$/.test(c.id || "") && c.name).map((c) => ({ id: c.id, name: String(c.name).slice(0, 40) }))
+        : [],
     };
   } catch (e) {
-    return { enabled: false, items: [] };
+    return { enabled: false, items: [], categories: [] };
   }
 }
 function writeAudioLib(username, lib) {
@@ -799,7 +802,7 @@ function audioOwnerOf(user) {
   return u.role === "admin" ? u.username : (u.upline || null);
 }
 function publicAudioItem(owner, i) {
-  return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner, status: i.status === "processing" ? "processing" : "ready", compressed: !!i.compressed };
+  return { id: i.id, title: i.title, ext: i.ext, size: i.size, created: i.created, owner, status: i.status === "processing" ? "processing" : "ready", compressed: !!i.compressed, category: i.category || "" };
 }
 
 // ---- 自动压缩(转成 64kbps 单声道 mp3)。优先用 ffmpeg-static 程序包,没有的话找系统有没有 ffmpeg ----
@@ -865,13 +868,14 @@ function compressAudioItem(owner, id) {
 app.get("/api/audio/info", authMiddleware, (req, res) => {
   const owner = audioOwnerOf(req.user);
   const canManage = req.user.role === "admin";
-  if (!owner) return res.json({ canManage, enabled: false, canView: false, items: [] });
+  if (!owner) return res.json({ canManage, enabled: false, canView: false, items: [], categories: [] });
   const lib = readAudioLib(owner);
   const canView = canManage || lib.enabled;
   res.json({
     canManage,
     enabled: lib.enabled,
     canView,
+    categories: canView ? lib.categories : [],
     items: canView ? lib.items.filter((i) => canManage || i.status !== "processing").map((i) => publicAudioItem(owner, i)) : [],
   });
 });
@@ -882,6 +886,56 @@ app.put("/api/audio/settings", authMiddleware, (req, res) => {
   lib.enabled = !!(req.body && req.body.enabled);
   writeAudioLib(req.user.username, lib);
   res.json({ enabled: lib.enabled });
+});
+
+function normTitle(t) { return String(t || "").trim().toLowerCase(); }
+// 上传前先检查:名字 + 大小一样就当作重复(旧的音频没有记录原文件名,用标题 + 大小比对)
+app.post("/api/audio/check", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const name = String(req.query.name || "");
+  const size = parseInt(req.query.size || "0", 10);
+  const base = normTitle(name.replace(/\.[^.]+$/, ""));
+  const lib = readAudioLib(req.user.username);
+  const dup = lib.items.find((i) =>
+    (i.origName && normTitle(i.origName) === normTitle(name) && i.origSize === size) ||
+    (!i.origName && normTitle(i.title) === base && i.size === size)
+  );
+  res.json({ duplicate: dup ? { id: dup.id, title: dup.title } : null });
+});
+
+// 分类(名称由上线自己设定)
+app.post("/api/audio/categories", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const name = String((req.body && req.body.name) || "").trim().slice(0, 40);
+  if (!name) return res.status(400).json({ error: "请填写分类名称" });
+  const lib = readAudioLib(req.user.username);
+  if (lib.categories.some((c) => normTitle(c.name) === normTitle(name))) return res.status(400).json({ error: "已经有这个分类了" });
+  if (lib.categories.length >= 30) return res.status(400).json({ error: "分类太多了(最多 30 个)" });
+  const cat = { id: crypto.randomBytes(4).toString("hex"), name };
+  lib.categories.push(cat);
+  writeAudioLib(req.user.username, lib);
+  res.status(201).json(cat);
+});
+app.patch("/api/audio/categories/:cid", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  const cat = lib.categories.find((c) => c.id === req.params.cid);
+  if (!cat) return res.status(404).json({ error: "找不到这个分类" });
+  const name = String((req.body && req.body.name) || "").trim().slice(0, 40);
+  if (!name) return res.status(400).json({ error: "请填写分类名称" });
+  if (lib.categories.some((c) => c.id !== cat.id && normTitle(c.name) === normTitle(name))) return res.status(400).json({ error: "已经有这个分类了" });
+  cat.name = name;
+  writeAudioLib(req.user.username, lib);
+  res.json(cat);
+});
+app.delete("/api/audio/categories/:cid", authMiddleware, (req, res) => {
+  if (req.user.role !== "admin") return res.status(403).json({ error: "没有权限" });
+  const lib = readAudioLib(req.user.username);
+  if (!lib.categories.some((c) => c.id === req.params.cid)) return res.status(404).json({ error: "找不到这个分类" });
+  lib.categories = lib.categories.filter((c) => c.id !== req.params.cid);
+  lib.items.forEach((i) => { if (i.category === req.params.cid) i.category = ""; }); // 里面的音频变成未分类,不会被删
+  writeAudioLib(req.user.username, lib);
+  res.json({ success: true });
 });
 
 // 上传:直接把文件内容当 body 传(不用 multipart),边收边写进磁盘,不占内存
@@ -900,6 +954,7 @@ app.post("/api/audio/upload", authMiddleware, (req, res) => {
   const out = fs.createWriteStream(tmpPath);
   let received = 0;
   let aborted = false;
+  const hasher = crypto.createHash("sha256");
   const fail = (code, msg) => {
     if (aborted) return;
     aborted = true;
@@ -908,6 +963,7 @@ app.post("/api/audio/upload", authMiddleware, (req, res) => {
     if (!res.headersSent) res.status(code).json({ error: msg });
   };
   req.on("data", (chunk) => {
+    hasher.update(chunk);
     received += chunk.length;
     if (received > AUDIO_MAX_BYTES) { req.unpipe(out); fail(413, "文件太大(上限 600MB)"); }
   });
@@ -917,10 +973,23 @@ app.post("/api/audio/upload", authMiddleware, (req, res) => {
   out.on("finish", () => {
     if (aborted) return;
     if (received === 0) { fs.unlink(tmpPath, () => {}); return res.status(400).json({ error: "没有收到文件" }); }
-    fs.renameSync(tmpPath, finalPath);
+    const digest = hasher.digest("hex");
     const lib = readAudioLib(req.user.username);
+    const dup = lib.items.find((i) => i.hash && i.hash === digest);
+    if (dup) {
+      // 内容一模一样(就算改了文件名)→ 拦截,不保存
+      fs.unlink(tmpPath, () => {});
+      return res.status(409).json({ error: "duplicate", duplicate: { id: dup.id, title: dup.title } });
+    }
+    fs.renameSync(tmpPath, finalPath);
     const wantCompress = String(req.query.compress || "") === "1" && !!FFMPEG_PATH;
-    const item = { id, title, ext, size: received, created: new Date().toISOString(), status: wantCompress ? "processing" : "ready", compressed: false };
+    const catId = String(req.query.category || "");
+    const item = {
+      id, title, ext, size: received, created: new Date().toISOString(),
+      status: wantCompress ? "processing" : "ready", compressed: false,
+      hash: digest, origName: String(req.query.name || "").slice(0, 200), origSize: received,
+      category: lib.categories.some((c) => c.id === catId) ? catId : "",
+    };
     lib.items.unshift(item);
     writeAudioLib(req.user.username, lib);
     res.status(201).json(publicAudioItem(req.user.username, item));
@@ -936,6 +1005,9 @@ app.patch("/api/audio/:id", authMiddleware, (req, res) => {
   if (!item) return res.status(404).json({ error: "找不到这个音频" });
   const title = String((req.body && req.body.title) || "").trim().slice(0, 120);
   if (title) item.title = title;
+  if (req.body && typeof req.body.category === "string") {
+    item.category = lib.categories.some((c) => c.id === req.body.category) ? req.body.category : "";
+  }
   writeAudioLib(req.user.username, lib);
   res.json(publicAudioItem(req.user.username, item));
 });
