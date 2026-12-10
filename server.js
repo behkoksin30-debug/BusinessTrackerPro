@@ -774,7 +774,7 @@ function writeUserPrefs(username, data) {
    ============================================================ */
 const AUDIO_EXTS = ["mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "mp4", "webm"];
 const AUDIO_MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", mp4: "audio/mp4", webm: "audio/webm" };
-const AUDIO_MAX_BYTES = 600 * 1024 * 1024;
+const AUDIO_MAX_BYTES = 2048 * 1024 * 1024;
 
 function audioDir(username) { return path.join(userDataDir(username), "audio"); }
 function readAudioLib(username) {
@@ -872,7 +872,12 @@ app.get("/api/audio/info", authMiddleware, (req, res) => {
   if (!owner) return res.json({ canManage, enabled: false, canView: false, items: [], categories: [] });
   const lib = readAudioLib(owner);
   const canView = canManage || lib.enabled;
+  let disk = null;
+  if (canManage) {
+    try { const st = fs.statfsSync(DATA_DIR); disk = { total: st.blocks * st.bsize, free: st.bavail * st.bsize }; } catch (e) {}
+  }
   res.json({
+    disk,
     canManage,
     enabled: lib.enabled,
     canView,
@@ -945,7 +950,7 @@ app.post("/api/audio/upload", authMiddleware, (req, res) => {
   const ext = String(req.query.ext || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   if (!AUDIO_EXTS.includes(ext)) return res.status(400).json({ error: "不支持这个音频格式(支持 mp3、m4a、aac、wav、ogg、flac)" });
   const declared = parseInt(req.headers["content-length"] || "0", 10);
-  if (declared > AUDIO_MAX_BYTES) return res.status(413).json({ error: "文件太大(上限 600MB)" });
+  if (declared > AUDIO_MAX_BYTES) return res.status(413).json({ error: "文件太大(上限 2GB)" });
   const title = String(req.query.title || "").trim().slice(0, 120) || "Audio";
   const id = crypto.randomBytes(8).toString("hex");
   const dir = audioDir(req.user.username);
@@ -966,7 +971,7 @@ app.post("/api/audio/upload", authMiddleware, (req, res) => {
   req.on("data", (chunk) => {
     hasher.update(chunk);
     received += chunk.length;
-    if (received > AUDIO_MAX_BYTES) { req.unpipe(out); fail(413, "文件太大(上限 600MB)"); }
+    if (received > AUDIO_MAX_BYTES) { req.unpipe(out); fail(413, "文件太大(上限 2GB)"); }
   });
   req.on("error", () => fail(400, "上传中断"));
   req.on("aborted", () => fail(400, "上传中断"));
