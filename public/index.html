@@ -1780,6 +1780,8 @@
   .tab-icon-emoji { font-size: 28px; line-height: 1; pointer-events: none; transition: font-size .2s ease; }
   .tab-btn.active .tab-icon-emoji { font-size: 36px; }
   .audio-admin-card, .audio-player-card { background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+  .audio-storage { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--input-bg); border:1px solid var(--input-border); font-size:13px; line-height:1.6; color:var(--text); }
+  .audio-storage b { color:var(--accent); }
   .audio-share-hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
   .audio-upload-btn { width: 100%; margin-top: 12px; padding: 11px 0; border-radius: 12px; border: 1px dashed var(--accent); background: none; color: var(--accent); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
   .audio-cat-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; font-size:13px; }
@@ -2368,6 +2370,7 @@
       <div class="audio-admin-card" id="audioAdminCard" style="display:none;">
         <div class="toggle-row"><span id="audioShareLabel">开放给下线收听</span><button class="switch" id="audioShareSwitch" type="button" aria-label="Share with downlines"></button></div>
         <p class="audio-share-hint" id="audioShareHint"></p>
+        <div class="audio-storage" id="audioStorage"></div>
         <div class="audio-cat-row"><span id="audioUploadCatLabel"></span><select id="audioUploadCategory" class="audio-cat-select"></select></div>
         <label class="audio-compress-row"><input type="checkbox" id="audioCompressChk" checked /><span id="audioCompressLabel"></span></label>
         <button class="audio-upload-btn" id="audioUploadBtn" type="button">+ 上传音频</button>
@@ -3723,6 +3726,8 @@ const I18N = {
     audioUnshare: "取消分享链接",
     audioUnshareConfirm: "取消后,已发出去的链接会立刻失效。确定吗?",
     audioShareFail: "生成分享链接失败",
+    audioStorageUsed: (n, size) => `Audio 共 ${n} 个,占用 <b>${size}</b>`,
+    audioStorageDisk: (free, total) => `Volume 剩余 ${free} / 共 ${total}`,
     audioAll: "全部",
     audioUncat: "未分类",
     audioUploadCatLabel: "上传到分类",
@@ -4107,6 +4112,8 @@ const I18N = {
     audioUnshare: "Stop sharing link",
     audioUnshareConfirm: "The link you already sent will stop working immediately. Continue?",
     audioShareFail: "Failed to create share link",
+    audioStorageUsed: (n, size) => `${n} audio file(s), using <b>${size}</b>`,
+    audioStorageDisk: (free, total) => `Volume free ${free} of ${total}`,
     audioAll: "All",
     audioUncat: "Uncategorized",
     audioUploadCatLabel: "Upload to category",
@@ -8202,6 +8209,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 10, date: "2026-12-10",
+    zh: ["Audio 支持更大的文件,并显示占用容量", "音频或视频(mp4)上限提高到 2GB,上传后自动压缩成小文件。Audio 页面最上面会显示一共占用多少容量和 Volume 还剩多少。"],
+    en: ["Bigger Audio files and storage usage", "The upload limit is now 2GB (audio or mp4 video), auto-compressed after upload. The Audio page now shows total space used and how much Volume space is left."] },
   { id: 9, date: "2026-12-10",
     zh: ["Audio 可以分享到 WhatsApp", "每个音频旁边有分享按钮,点了会生成专属链接并打开 WhatsApp,对方不用登录就能直接听。在 ✎ 里可以取消分享链接。弹窗的颜色也跟深色主题协调了。"],
     en: ["Share Audio via WhatsApp", "Each audio has a share button that creates a private link and opens WhatsApp. Anyone with the link can listen without logging in. You can stop sharing from ✎. Pop-up colors now match the dark theme."] },
@@ -8299,6 +8309,7 @@ function fmtAudioTime(sec) {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s2).padStart(2, "0")}` : `${m}:${String(s2).padStart(2, "0")}`;
 }
 function fmtAudioSize(bytes) {
+  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
   return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
 }
 
@@ -8323,6 +8334,10 @@ function renderAudioView() {
   document.getElementById("audioAdminCard").style.display = canManage ? "block" : "none";
   document.getElementById("audioShareLabel").textContent = s.audioShareLabel;
   document.getElementById("audioShareHint").textContent = s.audioShareHint;
+  const stEl = document.getElementById("audioStorage");
+  const totalBytes = audioInfo.items.reduce((a, i) => a + (i.size || 0), 0);
+  stEl.innerHTML = s.audioStorageUsed(audioInfo.items.length, escapeHtml(fmtAudioSize(totalBytes))) +
+    (audioInfo.disk && audioInfo.disk.total ? "<br>" + escapeHtml(s.audioStorageDisk(fmtAudioSize(audioInfo.disk.free), fmtAudioSize(audioInfo.disk.total))) : "");
   document.getElementById("audioUploadBtn").textContent = s.audioUploadBtn;
   document.getElementById("audioCompressLabel").textContent = s.audioCompressLabel;
   const chk = document.getElementById("audioCompressChk");
