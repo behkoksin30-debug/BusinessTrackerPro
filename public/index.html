@@ -1782,6 +1782,8 @@
   .audio-admin-card, .audio-player-card { background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
   .audio-share-hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
   .audio-upload-btn { width: 100%; margin-top: 12px; padding: 11px 0; border-radius: 12px; border: 1px dashed var(--accent); background: none; color: var(--accent); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  .audio-compress-row { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer; }
+  .audio-compress-row input { accent-color: var(--accent); width:16px; height:16px; }
   .audio-progress { height: 6px; border-radius: 3px; background: var(--input-border); margin-top: 10px; overflow: hidden; display: none; }
   .audio-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
   .audio-progress-text { font-size: 12px; color: var(--muted); margin-top: 6px; display: none; }
@@ -2347,6 +2349,7 @@
       <div class="audio-admin-card" id="audioAdminCard" style="display:none;">
         <div class="toggle-row"><span id="audioShareLabel">开放给下线收听</span><button class="switch" id="audioShareSwitch" type="button" aria-label="Share with downlines"></button></div>
         <p class="audio-share-hint" id="audioShareHint"></p>
+        <label class="audio-compress-row"><input type="checkbox" id="audioCompressChk" checked /><span id="audioCompressLabel"></span></label>
         <button class="audio-upload-btn" id="audioUploadBtn" type="button">+ 上传音频</button>
         <input type="file" id="audioFileInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple style="display:none;" />
         <div class="audio-progress" id="audioProgress"><div id="audioProgressBar"></div></div>
@@ -3691,6 +3694,9 @@ const I18N = {
     audioShareHint: "开启后,你的下线会看到 Audio 并可以收听;关闭就看不到。",
     audioUploadBtn: "+ 上传音频",
     audioUploading: "上传中",
+    audioCompressLabel: "自动压缩(64kbps 单声道,文件小很多)",
+    audioProcessing: "压缩中…",
+    audioNotCompressed: "未压缩",
     audioEmpty: "还没有音频",
     audioDeleteConfirm: (t) => `删除「${t}」?`,
     audioRenamePrompt: "新的名字:",
@@ -4052,6 +4058,9 @@ const I18N = {
     audioShareHint: "When on, your downlines can see the Audio tab and listen. When off, they can't see it.",
     audioUploadBtn: "+ Upload audio",
     audioUploading: "Uploading",
+    audioCompressLabel: "Auto-compress (64kbps mono, much smaller)",
+    audioProcessing: "Compressing…",
+    audioNotCompressed: "Not compressed",
     audioEmpty: "No audio yet",
     audioDeleteConfirm: (t) => `Delete "${t}"?`,
     audioRenamePrompt: "New name:",
@@ -8131,8 +8140,8 @@ deleteCustomerBtn.addEventListener("click", async () => {
    ============================================================ */
 const APP_UPDATES = [
   { id: 8, date: "2026-12-10",
-    zh: ["新增 Audio 收听", "分页最右边多了耳机图标。上线可以上载音频,开启开关后下线就能收听,播放速度可选 1、1.25、1.5、1.75、2,并记住听到哪里。"],
-    en: ["Audio listening", "A headphone tab was added at the far right. Uplines can upload audio and, when the switch is on, downlines can listen. Playback speeds 1, 1.25, 1.5, 1.75 and 2, and it remembers where you stopped."] },
+    zh: ["新增 Audio 收听", "分页最右边多了耳机图标。上线可以上载音频(可自动压缩成小文件),开启开关后下线就能收听,播放速度可选 1、1.25、1.5、1.75、2,并记住听到哪里。"],
+    en: ["Audio listening", "A headphone tab was added at the far right. Uplines can upload audio (optionally auto-compressed to a small file) and, when the switch is on, downlines can listen. Playback speeds 1, 1.25, 1.5, 1.75 and 2, and it remembers where you stopped."] },
   { id: 7, date: "2026-12-09",
     zh: ["新增更新通知", "右上角的信封图标会显示最新更新,有没看过的更新时会出现红色数字。"],
     en: ["Update notifications", "The envelope icon at the top right shows the latest updates, with a red number when there is something new."] },
@@ -8248,17 +8257,20 @@ function renderAudioView() {
   document.getElementById("audioShareLabel").textContent = s.audioShareLabel;
   document.getElementById("audioShareHint").textContent = s.audioShareHint;
   document.getElementById("audioUploadBtn").textContent = s.audioUploadBtn;
+  document.getElementById("audioCompressLabel").textContent = s.audioCompressLabel;
+  const chk = document.getElementById("audioCompressChk");
+  if (chk && !chk.dataset.init) { chk.dataset.init = "1"; chk.checked = audioLS("audioCompress") !== "0"; chk.addEventListener("change", () => audioLS("audioCompress", chk.checked ? "1" : "0")); }
   document.getElementById("audioShareSwitch").classList.toggle("on", !!audioInfo.enabled);
   const list = document.getElementById("audioList");
   if (!audioInfo.items.length) {
     list.innerHTML = `<p class="no-purchases-hint">${escapeHtml(s.audioEmpty)}</p>`;
   } else {
     list.innerHTML = audioInfo.items.map(it => `
-      <div class="audio-item${it.id === audioCurrentId ? " current" : ""}" onclick="selectAudio('${it.id}')" role="button" tabindex="0">
-        <span style="font-size:20px;">${it.id === audioCurrentId && !audioEl.paused ? "🔊" : "🎧"}</span>
+      <div class="audio-item${it.id === audioCurrentId ? " current" : ""}" ${it.status === "processing" ? "" : `onclick="selectAudio('${it.id}')"`} role="button" tabindex="0" ${it.status === "processing" ? 'style="opacity:.7;cursor:default;"' : ""}>
+        <span style="font-size:20px;">${it.status === "processing" ? "⏳" : (it.id === audioCurrentId && !audioEl.paused ? "🔊" : "🎧")}</span>
         <div class="audio-item-main">
           <div class="audio-item-title">${escapeHtml(it.title)}</div>
-          <div class="audio-item-sub">${escapeHtml(fmtAudioSize(it.size))}</div>
+          <div class="audio-item-sub">${it.status === "processing" ? escapeHtml(s.audioProcessing) : escapeHtml(fmtAudioSize(it.size))}</div>
         </div>
         ${canManage ? `<button type="button" class="audio-item-btn" onclick="event.stopPropagation();renameAudio('${it.id}')" aria-label="Rename">✎</button>
         <button type="button" class="audio-item-btn" onclick="event.stopPropagation();deleteAudio('${it.id}')" aria-label="Delete">✕</button>` : ""}
@@ -8266,6 +8278,11 @@ function renderAudioView() {
   }
   renderAudioSpeeds();
   updateAudioPlayerUI();
+  // 有音频正在压缩时,每 5 秒自动刷新一次,压缩完就会变成可播放
+  clearTimeout(window.__audioPollTimer);
+  if (audioInfo.items.some(i => i.status === "processing")) {
+    window.__audioPollTimer = setTimeout(loadAudioInfo, 5000);
+  }
 }
 
 function renderAudioSpeeds() {
@@ -8386,7 +8403,8 @@ function uploadAudioFile(file) {
     bar.style.display = "block"; txt.style.display = "block"; barFill.style.width = "0%";
     txt.textContent = `${s.audioUploading} ${title} 0%`;
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/audio/upload?ext=${encodeURIComponent(ext)}&title=${encodeURIComponent(title)}`);
+    const compress = document.getElementById("audioCompressChk").checked ? 1 : 0;
+    xhr.open("POST", `/api/audio/upload?ext=${encodeURIComponent(ext)}&title=${encodeURIComponent(title)}&compress=${compress}`);
     xhr.setRequestHeader("Authorization", "Bearer " + authToken);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.upload.onprogress = (ev) => {
