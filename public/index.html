@@ -2089,6 +2089,8 @@
   .business-source-date-range input[type="date"]::-webkit-calendar-picker-indicator {
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; margin: 0;
   }
+
+  .dashboard-quick-stat-chip .stat-number-goal { margin-left: -4px; }
 </style>
 </head>
 <body>
@@ -2365,7 +2367,7 @@
       </div>
       <div class="opp-stat-chip dashboard-quick-stat-chip">
         <div class="dashboard-quick-stat-top">
-          <span class="opp-stat-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M12 8V4"/><path d="M9 4h6"/></svg></span>
+          <span class="opp-stat-icon-badge" style="font-size:24px;line-height:1;">🎂</span>
           <div class="stat-number-row" id="quickStatsBirthdaySoon"></div>
         </div>
         <span class="opp-stat-label" id="quickStatsBirthdayLabel"></span>
@@ -3766,7 +3768,8 @@ const I18N = {
     dashboardVideoTooLarge: "视频档案太大,请选择 40MB 以内的视频",
     enterAppLabel: "进入",
     backToHomeLabel: "返回首页",
-    quickStatsBirthdayLabel: "未来 7 天内生日",
+    quickStatsBirthdayLabel: "7天内生日",
+    qsCustomerShort: "顾客", qsOppMonthShort: "本月 OPP", qsOppTotalShort: "累计 OPP",
     businessSourceTitle: "生意来源占比",
     businessSourceNutrilite: "Nutrilite",
     businessSourceArtistry: "Artistry",
@@ -4183,7 +4186,8 @@ const I18N = {
     dashboardVideoTooLarge: "Video file too large, please pick one under 40MB",
     enterAppLabel: "Enter",
     backToHomeLabel: "Back to Home",
-    quickStatsBirthdayLabel: "Birthdays in next 7 days",
+    quickStatsBirthdayLabel: "Birthdays (7 days)",
+    qsCustomerShort: "Customers", qsOppMonthShort: "OPP this month", qsOppTotalShort: "OPP total",
     businessSourceTitle: "Business Source Breakdown",
     businessSourceNutrilite: "Nutrilite",
     businessSourceArtistry: "Artistry",
@@ -5526,7 +5530,7 @@ function renderQuickStats() {
 
   setStatNumber("quickStatsCustomerCount", customers.length, prefs.customerCountGoal > 0 ? prefs.customerCountGoal : null);
   document.getElementById("quickStatsCustomerIndicator").innerHTML = prefs.customerCountGoal > 0 ? renderStatIndicator(customers.length, prefs.customerCountGoal) : "";
-  document.getElementById("quickStatsCustomerLabel").textContent = s.customerStatsCountLabel;
+  document.getElementById("quickStatsCustomerLabel").textContent = s.qsCustomerShort;
   document.getElementById("customerCountCatAllOpt").textContent = s.customerStatsCountLabel;
   document.getElementById("customerCountCatVipOpt").textContent = s.customerCountCatVipLabel;
   document.getElementById("customerCountCatVvipOpt").textContent = s.customerCountCatVvipLabel;
@@ -5537,10 +5541,10 @@ function renderQuickStats() {
   const thisMonthCount = withOppDate.filter(p => p.oppDate.startsWith(thisMonthKey)).length;
   setStatNumber("quickStatsOppMonth", thisMonthCount, prefs.oppMonthGoal > 0 ? prefs.oppMonthGoal : null);
   document.getElementById("quickStatsOppMonthIndicator").innerHTML = prefs.oppMonthGoal > 0 ? renderStatIndicator(thisMonthCount, prefs.oppMonthGoal) : "";
-  document.getElementById("quickStatsOppMonthLabel").textContent = s.oppStatsThisMonthLabel;
+  document.getElementById("quickStatsOppMonthLabel").textContent = s.qsOppMonthShort;
   setStatNumber("quickStatsOppTotal", withOppDate.length, prefs.oppGoal > 0 ? prefs.oppGoal : null);
   document.getElementById("quickStatsOppTotalIndicator").innerHTML = prefs.oppGoal > 0 ? renderStatIndicator(withOppDate.length, prefs.oppGoal) : "";
-  document.getElementById("quickStatsOppTotalLabel").textContent = s.oppStatsTotalLabel;
+  document.getElementById("quickStatsOppTotalLabel").textContent = s.qsOppTotalShort;
 
   const soonThreshold = 7;
   const peopleWithBirthdays = [...customers, ...birthdays].filter(p => p.date);
