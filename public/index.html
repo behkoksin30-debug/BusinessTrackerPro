@@ -8179,7 +8179,7 @@ function drawReceiptCanvas(r, qrImgs) {
     if (bankLines.length) {
       const tx = PAD + qrW;
       const ty = y;
-      ctx.textAlign = "left"; ctx.fillStyle = "#999"; ctx.font = `700 10px ${font}`;
+      ctx.textAlign = "left"; ctx.fillStyle = "#b7791f"; ctx.font = `800 11px ${font}`;
       ctx.fillText("BANK DETAILS", tx, ty + 10);
       ctx.fillStyle = "#444"; ctx.font = `12px ${font}`;
       bankLines.forEach((ln, i) => ctx.fillText(ln, tx, ty + 10 + 18 + i * 18));
@@ -8216,7 +8216,6 @@ function openReceiptChoice(src) {
   const ov = document.createElement("div");
   ov.className = "rcpt-overlay";
   ov.innerHTML = `<div class="rcpt-sheet"><h4>${escapeHtml(s.receiptChooseTitle)}</h4>
-    <button type="button" data-act="text">${escapeHtml(s.receiptTextOpt)}</button>
     <button type="button" data-act="image">${escapeHtml(s.receiptImageOpt)}</button>
     <button type="button" class="rcpt-cancel" data-act="cancel">${escapeHtml(s.receiptCancel)}</button></div>`;
   ov.addEventListener("click", (e) => {
