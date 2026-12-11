@@ -2023,6 +2023,57 @@
   @media (max-width: 480px) {
     .two-col { grid-template-columns: 1fr; }
   }
+
+  /* ===== redesign v2: glass bar / gold accents ===== */
+  :root { --gold: color-mix(in srgb, var(--accent) 50%, #ffd98a); --gold-line: color-mix(in srgb, var(--gold) 30%, transparent); --gold-soft: color-mix(in srgb, var(--gold) 18%, transparent); }
+  .opp-stats-bar { gap: 0; flex-wrap: nowrap; background: var(--card); border: 1px solid var(--gold-line); border-radius: 18px; overflow: hidden; }
+  .opp-stat-chip { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-left: 1px solid var(--gold-soft); border-radius: 0; box-shadow: none; padding: 12px 6px 11px; gap: 4px; align-items: center; text-align: center; }
+  .opp-stat-chip:first-child { border-left: none; }
+  .opp-stat-chip-editable:hover { border-color: var(--gold-soft); background: color-mix(in srgb, var(--gold) 6%, transparent); }
+  .opp-stat-chip-editable:first-child:hover { border-left: none; }
+  .opp-stat-chip .stat-number-row { justify-content: center; }
+  .opp-stat-icon-badge { margin: 0 auto; color: var(--gold); }
+  .opp-stat-label, .opp-stat-category-select { color: var(--gold); font-size: 10px; text-align: center; text-align-last: center; }
+  .opp-stat-month-select { color: var(--gold); text-align: center; font-size: 10px; }
+  .opp-stat-indicator { width: 100%; justify-content: center; }
+  .opp-stat-edit-icon { display: none; }
+  .stat-progress-row { flex-direction: column; gap: 4px; padding: 0 4px; }
+  .stat-progress-track { width: 100%; height: 3px; flex: none; }
+  .stat-progress-fill { background: linear-gradient(90deg, var(--gold), var(--accent)); }
+  .stat-progress-percent { color: var(--gold); font-size: 10px; }
+  .opp-stat-chip-editable::after { content: ""; position: absolute; top: 9px; right: 9px; width: 12px; height: 12px; background: var(--muted-light);
+    -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h4L19 9l-4-4L4 16z'/></svg>") center/contain no-repeat;
+            mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h4L19 9l-4-4L4 16z'/></svg>") center/contain no-repeat; }
+  /* home quick stats: rings */
+  .dashboard-quick-stat-top { flex-direction: column; gap: 6px; margin-bottom: 0; }
+  .dashboard-quick-stat-chip .opp-stat-indicator { display: none; }
+  .dashboard-quick-stat-chip .opp-stat-icon-badge { width: 40px; height: 40px; }
+  .dashboard-quick-stat-chip .opp-stat-icon-badge svg { width: 22px; height: 22px; }
+  .qs-ring { display: none; width: 40px; height: 40px; border-radius: 50%; position: relative; align-items: center; justify-content: center; margin: 0 auto 2px;
+    background: conic-gradient(var(--gold) calc(var(--p, 0) * 1%), var(--input-border) 0); }
+  .qs-ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--card); }
+  .qs-ring span { position: relative; font-size: 9px; font-weight: 800; color: var(--gold); }
+  .dashboard-quick-stat-chip.has-ring .qs-ring { display: flex; }
+  .dashboard-quick-stat-chip.has-ring .opp-stat-icon-badge { display: none; }
+  /* chart card */
+  .business-source-card { border: 1px solid var(--gold-line); border-radius: 20px; }
+  .business-source-title { display: none; }
+  .business-source-header { margin-bottom: 12px; }
+  .business-source-date-range { width: 100%; }
+  .business-source-date-reset { margin-left: auto; color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); border-radius: 10px; }
+  .business-source-legend-swatch { border-radius: 50%; }
+  .business-source-donut-wrap { width: 112px; height: 112px; }
+  /* nav strip */
+  .tab-switcher { border-radius: 18px; border-color: var(--gold-line); padding: 8px 4px; gap: 0; }
+  .tab-btn { padding: 0; }
+  .tab-btn.active .tab-icon-badge { background: var(--gold-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 16px; width: 54px; height: 50px; }
+  .tab-btn.active .tab-icon-img { width: 40px; height: 40px; }
+  /* buttons, inputs, cards */
+  .add-btn, .enter-app-btn { background: linear-gradient(135deg, var(--gold), var(--accent)); color: #2a1408; font-weight: 800; border-radius: 16px; padding: 14px 0; }
+  .add-btn:hover, .enter-app-btn:hover { filter: brightness(1.05); }
+  .list-controls .search-input, .list-controls .sort-select { border-radius: 14px; }
+  .row { border-radius: 20px; }
+  .avatar { background: color-mix(in srgb, var(--gold) 12%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
 </style>
 </head>
 <body>
@@ -5482,7 +5533,32 @@ function renderQuickStats() {
   setStatNumber("quickStatsBirthdaySoon", soonCount, null);
   document.getElementById("quickStatsBirthdayLabel").textContent = s.quickStatsBirthdayLabel;
 
+  setQsRing("quickStatsCustomerIndicator", customers.length, prefs.customerCountGoal);
+  setQsRing("quickStatsOppMonthIndicator", thisMonthCount, prefs.oppMonthGoal);
+  setQsRing("quickStatsOppTotalIndicator", withOppDate.length, prefs.oppGoal);
+
   renderBusinessSourceCard();
+}
+
+function setQsRing(indicatorId, cur, goal) {
+  const ind = document.getElementById(indicatorId);
+  const chip = ind && ind.closest(".dashboard-quick-stat-chip");
+  if (!chip) return;
+  let ring = chip.querySelector(".qs-ring");
+  if (!ring) {
+    ring = document.createElement("div");
+    ring.className = "qs-ring";
+    ring.innerHTML = "<span></span>";
+    chip.insertBefore(ring, chip.firstChild);
+  }
+  if (goal > 0) {
+    const pct = Math.max(0, Math.min(100, Math.round((cur / goal) * 100)));
+    ring.style.setProperty("--p", pct);
+    ring.firstChild.textContent = pct + "%";
+    chip.classList.add("has-ring");
+  } else {
+    chip.classList.remove("has-ring");
+  }
 }
 
 function renderBusinessSourceCard() {
@@ -5513,7 +5589,7 @@ function renderBusinessSourceCard() {
   }
 
   const segments = [
-    { name: s.businessSourceNutrilite, value: nutrilite, color: "#8CC152" },
+    { name: s.businessSourceNutrilite, value: nutrilite, color: "#5A9140" },
     { name: s.businessSourceArtistry, value: artistry, color: "#D4AF37" },
     { name: s.businessSourceHomeTech, value: homeTech, color: "#3B82F6" },
     { name: s.businessSourceOther, value: other, color: "#5B5FC7" },
