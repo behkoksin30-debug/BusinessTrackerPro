@@ -5670,12 +5670,13 @@ function renderBusinessSourceCard() {
     return circle;
   }).join("");
 
-  const totalFmt = fmtMoney(total);
+  const totalFmt = Number(total).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const totalFont = totalFmt.length <= 9 ? 5 : totalFmt.length <= 10 ? 4.4 : totalFmt.length <= 11 ? 4 : 3.5;
   document.getElementById("businessSourceDonutWrap").innerHTML = `
     <svg width="110" height="110" viewBox="0 0 36 36">
       <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--input-border)" stroke-width="4"/>
       ${circles}
-      <text x="18" y="17.5" text-anchor="middle" fill="var(--text)" font-size="5" font-weight="700" font-family="Manrope">${escapeHtml(totalFmt)}</text>
+      <text x="18" y="17.5" text-anchor="middle" fill="var(--text)" font-size="${totalFont}" font-weight="700" font-family="Manrope">${escapeHtml(totalFmt)}</text>
       <text x="18" y="22.5" text-anchor="middle" fill="var(--muted)" font-size="2.8" font-family="Manrope">${escapeHtml(s.businessSourceTotalLabel)}</text>
     </svg>
   `;
@@ -8571,6 +8572,15 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 25, date: "2026-12-12",
+    zh: ["总消费显示千位逗号和小数", "首页甜甜圈中间的总消费,现在显示成「16,244.60」这样,有千位逗号,并固定两位小数。"],
+    en: ["Total spend shows thousands separators", "The total in the middle of the home donut chart now reads like “16,244.60”, with thousands separators and two decimals."] },
+  { id: 24, date: "2026-12-12",
+    zh: ["顾客消费的月份显示更短", "顾客页「顾客消费」那一格的月份,现在显示成「December 26」这样的短写法,手机上不会再被切掉。点一下还是可以选月份。"],
+    en: ["Shorter month label on Customer spending", "The month on the “Customer spending” card now reads like “December 26”, so it no longer gets cut off on phones. Tap it to pick another month."] },
+  { id: 23, date: "2026-12-12",
+    zh: ["外观细节调整", "首页日期框换上彩色日历图标,点整个框就能选日期;首页数字条改用较短的名称,生日换成新的蛋糕图;「查看资料」下拉框加上金色边框。"],
+    en: ["Small look-and-feel tweaks", "Colourful calendar icons on the home date boxes (tap anywhere on the box to pick a date), shorter names on the home stats bar with a new cake icon, and a gold border on the “View data” dropdown."] },
   { id: 22, date: "2026-12-12",
     zh: ["从 OPP 转到 ABO / 顾客,OPP 里继续保留", "在 OPP 详情按「移到 ABO」或「移到顾客」后,这位会复制过去,OPP 名单里继续保留并标上「已转 ABO / 已转顾客」,OPP 数字不会减少。已转的按钮会变灰,不会重复转。"],
     en: ["Sending OPP contacts to ABO / Customers keeps them in OPP", "Using “Move to ABO” or “Move to Customers” on an OPP contact now copies them over. They stay in your OPP list with a “→ ABO / → Customer” tag, so your OPP numbers do not drop. The button turns grey once sent."] },
