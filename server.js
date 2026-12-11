@@ -749,6 +749,7 @@ function sanitizeUserPrefs(data) {
     businessSourceDateTo: isValidDateOrEmpty(data.businessSourceDateTo) ? (data.businessSourceDateTo || "") : "",
     customerStatsSelectedMonth: typeof data.customerStatsSelectedMonth === "string" && /^\d{4}-\d{2}$/.test(data.customerStatsSelectedMonth) ? data.customerStatsSelectedMonth : "",
     lastSeenUpdate: Math.min(num(data.lastSeenUpdate), 1000000),
+    readUpdates: Array.isArray(data.readUpdates) ? [...new Set(data.readUpdates.map(n => parseInt(n, 10)).filter(n => n > 0 && n < 1000000))].slice(-300) : [],
   };
 }
 
