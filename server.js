@@ -478,6 +478,8 @@ function readProspects(username) {
       status: sanitizeProspectStatus(p.status),
       followUps: sanitizeFollowUps(p.followUps),
       rejectionReason: (p.rejectionReason || "").toString().trim(),
+      movedToCustomer: !!p.movedToCustomer,
+      movedToPartner: !!p.movedToPartner,
       createdAt: p.createdAt || "",
       updatedAt: p.updatedAt || p.createdAt || "",
     }));
@@ -661,7 +663,7 @@ function sanitizeProspectPhotos(photos) {
     .slice(0, 20);
 }
 
-function buildProspectFields(body) {
+function buildProspectFields(body, existing) {
   const { name, gender, photos, background, date, phone, oppDate, notes, status, followUps, rejectionReason } = body;
   return {
     name: name.trim(),
@@ -675,6 +677,8 @@ function buildProspectFields(body) {
     status: sanitizeProspectStatus(status),
     followUps: sanitizeFollowUps(followUps),
     rejectionReason: (rejectionReason || "").toString().trim(),
+    movedToCustomer: body.movedToCustomer !== undefined ? !!body.movedToCustomer : !!(existing && existing.movedToCustomer),
+    movedToPartner: body.movedToPartner !== undefined ? !!body.movedToPartner : !!(existing && existing.movedToPartner),
   };
 }
 
@@ -1469,7 +1473,7 @@ app.put("/api/prospects/:id", authMiddleware, (req, res) => {
   const prospects = readProspects(username);
   const idx = prospects.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "未找到该记录" });
-  prospects[idx] = { id: prospects[idx].id, ...buildProspectFields(req.body), createdAt: prospects[idx].createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+  prospects[idx] = { id: prospects[idx].id, ...buildProspectFields(req.body, prospects[idx]), createdAt: prospects[idx].createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
   writeProspects(username, prospects);
   res.json(prospects[idx]);
 });
