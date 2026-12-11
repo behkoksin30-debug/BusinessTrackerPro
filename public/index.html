@@ -2136,6 +2136,21 @@
             </div>
           </div>
           <div class="settings-section">
+            <p class="settings-label" id="bankDetailsLabel">Bank Details</p>
+            <textarea class="app-title-input" id="bankDetailsInput" rows="4" maxlength="500" style="resize:vertical;line-height:1.5;"></textarea>
+          </div>
+          <div class="settings-section">
+            <p class="settings-label" id="qrUploadLabel">QR</p>
+            <div class="icon-upload-row">
+              <div class="icon-upload-preview" id="qrUploadPreview">▦</div>
+              <label class="icon-upload-btn">
+                <span id="qrUploadBtnText">上传</span>
+                <input type="file" accept="image/*" id="qrUploadInput" style="display:none;" />
+              </label>
+              <button class="icon-upload-reset" id="qrResetBtn" type="button">重置</button>
+            </div>
+          </div>
+          <div class="settings-section">
             <p class="settings-label" id="accountSettingsLabel">修改登录资料</p>
             <p class="settings-hint" id="currentUsernameLine" style="font-size:12px; color:var(--muted); margin:0 0 8px;"></p>
             <label class="field-label" id="newUsernameFieldLabel" style="margin-top:0;">新用户名(选填)</label>
@@ -3750,6 +3765,8 @@ const I18N = {
     statusUnreachable: "联系不上",
     appTitleLabel: "标题",
     subtitleFieldSettingsLabel: "副标题",
+    bankDetailsPlaceholder: "银行、户名、账号(会显示在 Receipt 上)",
+    qrUploadLabel: "QR 图片",
     iconUploadLabel: "图标",
     iconUploadBtn: "上传",
     iconResetBtn: "重置",
@@ -4165,6 +4182,8 @@ const I18N = {
     statusUnreachable: "Unreachable",
     appTitleLabel: "Title",
     subtitleFieldSettingsLabel: "Subtitle",
+    bankDetailsPlaceholder: "Bank, account name, account no. (shown on receipts)",
+    qrUploadLabel: "QR Image",
     iconUploadLabel: "Icon",
     iconUploadBtn: "Upload",
     iconResetBtn: "Reset",
@@ -4639,6 +4658,10 @@ function applyLanguage() {
   document.getElementById("iconUploadLabel").textContent = s.iconUploadLabel;
   document.getElementById("iconUploadBtnText").textContent = s.iconUploadBtn;
   document.getElementById("iconResetBtn").textContent = s.iconResetBtn;
+  document.getElementById("bankDetailsInput").placeholder = s.bankDetailsPlaceholder;
+  document.getElementById("qrUploadLabel").textContent = s.qrUploadLabel;
+  document.getElementById("qrUploadBtnText").textContent = s.iconUploadBtn;
+  document.getElementById("qrResetBtn").textContent = s.iconResetBtn;
   updateIconBadge();
   document.getElementById("purchasesFieldLabel").textContent = "Order History";
   document.getElementById("addPurchaseLabel").textContent = s.addPurchaseLabel;
@@ -7998,6 +8021,8 @@ function receiptText(r) {
   lines.push("");
   if (r.discount > 0) lines.push(`Discount: -RM${fmtMoney(r.discount)}`);
   lines.push(`*Total: RM${fmtMoney(r.total)}*`);
+  const bank = (dashboardData.bankDetails || "").trim();
+  if (bank) { lines.push(""); lines.push("*Bank Details*"); lines.push(bank); }
   return lines.filter((l, i) => !(l === "" && i === 0)).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
@@ -8030,7 +8055,20 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return out;
 }
 
-function drawReceiptCanvas(r) {
+let receiptQrCache = { src: "", img: null };
+function loadReceiptQr() {
+  const src = dashboardData.qrImage || "";
+  if (!src) return Promise.resolve(null);
+  if (receiptQrCache.src === src && receiptQrCache.img) return Promise.resolve(receiptQrCache.img);
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => { receiptQrCache = { src, img: im }; resolve(im); };
+    im.onerror = () => resolve(null);
+    im.src = src;
+  });
+}
+
+function drawReceiptCanvas(r, qrImg) {
   const accent = (getComputedStyle(document.documentElement).getPropertyValue("--accent") || "").trim() || "#C4635A";
   const W = 420, PAD = 28, SC = 2;
   const font = `"Inter","Segoe UI","Noto Sans SC","PingFang SC",sans-serif`;
@@ -8042,7 +8080,13 @@ function drawReceiptCanvas(r) {
     ? r.items.map(x => ({ lines: wrapCanvasText(measure, x.name, nameW), x }))
     : r.legacyLines.map(l => ({ lines: wrapCanvasText(measure, l, nameW), x: null }));
   const rowsH = rows.reduce((a, row) => a + Math.max(1, row.lines.length) * 20 + 14, 0);
-  const H = 28 + 30 + 22 + 36 + 26 + (r.items.length ? 26 : 8) + rowsH + 22 + (r.discount > 0 ? 28 : 0) + 44 + 8;
+  const bankText = (dashboardData.bankDetails || "").trim();
+  const QR = 96, qrW = qrImg ? QR + 14 : 0;
+  measure.font = `12px ${font}`;
+  const bankLines = bankText ? wrapCanvasText(measure, bankText, W - PAD * 2 - qrW) : [];
+  const footBlockH = Math.max(qrImg ? QR : 0, bankLines.length ? 16 + bankLines.length * 18 : 0);
+  const footH = footBlockH ? 22 + 20 + footBlockH + 8 : 0;
+  const H = 28 + 30 + 22 + 36 + 26 + (r.items.length ? 26 : 8) + rowsH + 22 + (r.discount > 0 ? 28 : 0) + 44 + 8 + footH;
   const cv = document.createElement("canvas");
   cv.width = W * SC; cv.height = H * SC;
   const ctx = cv.getContext("2d");
@@ -8087,13 +8131,30 @@ function drawReceiptCanvas(r) {
   }
   ctx.fillStyle = "#2b2230"; ctx.font = `800 18px ${font}`; ctx.textAlign = "left"; ctx.fillText("Total", PAD, y + 6);
   ctx.fillStyle = accent; ctx.textAlign = "right"; ctx.fillText(`RM${fmtMoney(r.total)}`, W - PAD, y + 6);
+  if (footBlockH) {
+    y += 6 + 22; dash(); y += 20;
+    if (qrImg) {
+      ctx.fillStyle = "#fff"; ctx.fillRect(PAD, y, QR, QR);
+      const k = Math.min(QR / qrImg.width, QR / qrImg.height);
+      const iw = qrImg.width * k, ih = qrImg.height * k;
+      ctx.drawImage(qrImg, PAD + (QR - iw) / 2, y + (QR - ih) / 2, iw, ih);
+    }
+    if (bankLines.length) {
+      const tx = PAD + qrW;
+      ctx.textAlign = "left"; ctx.fillStyle = "#999"; ctx.font = `700 10px ${font}`;
+      ctx.fillText("BANK DETAILS", tx, y + 10);
+      ctx.fillStyle = "#444"; ctx.font = `12px ${font}`;
+      bankLines.forEach((ln, i) => ctx.fillText(ln, tx, y + 10 + 18 + i * 18));
+    }
+  }
   return cv;
 }
 
 async function sendReceiptImage(r) {
   const s = t();
   try {
-    const cv = drawReceiptCanvas(r);
+    const qrImg = await loadReceiptQr();
+    const cv = drawReceiptCanvas(r, qrImg);
     const blob = await new Promise(res => cv.toBlob(res, "image/png"));
     if (!blob) throw new Error("no blob");
     const file = new File([blob], `receipt-${(r.name || "customer").replace(/[^\w一-龥-]+/g, "_")}.png`, { type: "image/png" });
@@ -8326,6 +8387,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 18, date: "2026-12-11",
+    zh: ["Receipt 可以加上 Bank Details 和 QR", "在设定里填写 Bank Details、上传 QR 图片,之后导出的 Receipt 图片左下角会显示,文字版会在最后附上 Bank Details。"],
+    en: ["Bank Details and QR on receipts", "Add your Bank Details and a QR image in Settings. They appear at the bottom-left of image receipts, and the text receipt gets the Bank Details at the end."] },
   { id: 17, date: "2026-12-10",
     zh: ["可以分享整个 Audio 页面", "Audio 页面多了「分享整个页面」按钮。对方不用登录就能聆听和下载全部音频,不能修改,你可以选有效期,也可以随时取消。"],
     en: ["Share the whole Audio page", "A new Share whole page button. Anyone with the link can listen and download all audio without logging in, but can't change anything. You choose how long it lasts and can cancel any time."] },
@@ -9095,6 +9159,43 @@ document.getElementById("iconResetBtn").addEventListener("click", () => {
   saveDashboard();
 });
 
+document.getElementById("bankDetailsInput").addEventListener("input", (e) => { dashboardData.bankDetails = e.target.value; });
+document.getElementById("bankDetailsInput").addEventListener("blur", () => {
+  if (blockIfViewingDownline()) { renderDashboard(); return; }
+  saveDashboard();
+});
+document.getElementById("qrUploadInput").addEventListener("change", (e) => {
+  if (blockIfViewingDownline()) { e.target.value = ""; return; }
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const s = t();
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxSide = 640, k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/png");
+      if (dataUrl.length > 1200000) { alert(s.iconTooLargeError); return; }
+      dashboardData.qrImage = dataUrl;
+      saveDashboard();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById("qrResetBtn").addEventListener("click", () => {
+  if (blockIfViewingDownline()) return;
+  dashboardData.qrImage = "";
+  saveDashboard();
+});
+
 /* ---------- wish modal ---------- */
 const wishOverlay = document.getElementById("wishOverlay");
 const wishSubtitleEl = document.getElementById("wishSubtitle");
@@ -9191,7 +9292,7 @@ whatsappBtn.addEventListener("click", () => {
 /* ============================================================
    Dashboard 展示区(海报 + 标语 + 公告)
    ============================================================ */
-let dashboardData = { posterImage: "", posterImageX: 0.5, posterImageY: 0.5, posterImageScale: 1, posterVideo: "", tagline: "", announcement: "", appTitle: "", appSubtitle: "", customIcon: "" };
+let dashboardData = { posterImage: "", posterImageX: 0.5, posterImageY: 0.5, posterImageScale: 1, posterVideo: "", tagline: "", announcement: "", appTitle: "", appSubtitle: "", customIcon: "", bankDetails: "", qrImage: "" };
 
 let dashboardLoadToken = 0;
 async function loadDashboard() {
@@ -9362,6 +9463,11 @@ function renderDashboard() {
     appSubtitleInput.value = dashboardData.appSubtitle || "";
   }
   document.getElementById("subtitle").textContent = (dashboardData.appSubtitle && dashboardData.appSubtitle.trim()) || s.subtitle;
+
+  const bankInput = document.getElementById("bankDetailsInput");
+  if (document.activeElement !== bankInput) bankInput.value = dashboardData.bankDetails || "";
+  const qrPrev = document.getElementById("qrUploadPreview");
+  if (dashboardData.qrImage) qrPrev.innerHTML = `<img src="${dashboardData.qrImage}" alt="" style="object-fit:contain;background:#fff;" />`; else qrPrev.textContent = "▦";
 
   updateIconBadge();
 }
