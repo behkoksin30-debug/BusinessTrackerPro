@@ -8535,6 +8535,15 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 21, date: "2026-12-12",
+    zh: ["更新通知可以逐条阅读", "现在每条通知只显示标题,没读过的有红点。点开一条才算已读,信封上的数字也会跟着减少,还可以点进去看完整内容。"],
+    en: ["Read updates one by one", "Each update now shows just its title, with a red dot if unread. Tap one to read it in full; only then is it marked as read and the number on the envelope goes down."] },
+  { id: 20, date: "2026-12-12",
+    zh: ["全新外观", "首页和各个页面换上金色边框的新设计:数字条带进度圆环和百分比、顶部图标条、金橙色按钮,Poster 保持不变。顾客和 OPP 页的数字条还是可以点铅笔设定目标。"],
+    en: ["New look", "A fresh gold-trimmed design across the app: a stats bar with progress rings and percentages, a new icon strip and gold-orange buttons. Your poster stays as it is, and you can still tap the pencil on the customer and OPP pages to set goals."] },
+  { id: 19, date: "2026-12-12",
+    zh: ["Receipt 显示原价和折扣", "Receipt 图片的 Total 上面会自动显示 Retail Price(加划线)和 Discount,并标上「You saved … (20% OFF)」。Bank Details 现在排在 QR 旁边,「BANK DETAILS」改成金棕色。导出 Receipt 只剩图片。"],
+    en: ["Retail price and discount on receipts", "Image receipts now show a struck-through Retail Price and a Discount above the Total, with a “You saved … (20% OFF)” tag. Bank Details sit beside the QR codes, and the exported receipt is now image only."] },
   { id: 18, date: "2026-12-11",
     zh: ["Receipt 可以加上 Bank Details 和 QR", "在设定里填写 Bank Details、上传最多两张 QR 图片(点小图可以放大),之后导出的 Receipt 图片左下角会显示,文字版会在最后附上 Bank Details。"],
     en: ["Bank Details and QR on receipts", "Add your Bank Details and a QR image in Settings. They appear at the bottom-left of image receipts, and the text receipt gets the Bank Details at the end."] },
