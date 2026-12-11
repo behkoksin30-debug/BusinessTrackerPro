@@ -2107,6 +2107,9 @@
   .upd-detail { padding: 16px 20px 22px; }
   .upd-detail-title { font-size: 18px; font-weight: 800; margin: 4px 0 12px; line-height: 1.35; }
   .upd-detail-body { font-size: 14px; line-height: 1.75; color: var(--text); opacity: .88; }
+
+  .moved-tag { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); border: 1px solid var(--gold-line); }
+  .move-btn:disabled { opacity: .45; cursor: default; border-style: solid; }
 </style>
 </head>
 <body>
@@ -3727,6 +3730,8 @@ const I18N = {
     moveToPartnerLabel: "移到 ABO",
     moveToCustomerLabel: "移到顾客",
     moveConfirm: (name, target) => `确定要把「${name}」移动到${target}吗?移动后,原本这里的资料会被删除,资料会转移过去。`,
+    copyConfirm: (name, target) => `确定要把「${name}」转到${target}吗?OPP 名单里会继续保留这位,数字不会减少。`,
+    movedDoneCustomer: "已在顾客", movedDonePartner: "已在 ABO", tagMovedCustomer: "已转顾客", tagMovedPartner: "已转 ABO",
     moveFailed: "移动失败,请重试",
     viewingDownlineBlocked: "正在查看下线的资料,无法编辑。请先切换回「我自己」。",
     downlineSwitcherLabel: "查看资料",
@@ -4145,6 +4150,8 @@ const I18N = {
     moveToPartnerLabel: "Move to ABO",
     moveToCustomerLabel: "Move to Customers",
     moveConfirm: (name, target) => `Move "${name}" to ${target}? The record here will be deleted and the data moved over.`,
+    copyConfirm: (name, target) => `Send "${name}" to ${target}? They will stay in your OPP list, so your OPP numbers do not drop.`,
+    movedDoneCustomer: "Already a customer", movedDonePartner: "Already in ABO", tagMovedCustomer: "→ Customer", tagMovedPartner: "→ ABO",
     moveFailed: "Move failed, please try again",
     viewingDownlineBlocked: "You're viewing a downline's data and can't edit it. Switch back to \"Myself\" first.",
     downlineSwitcherLabel: "View data",
@@ -5897,6 +5904,8 @@ function renderProspects() {
             <div class="cust-name-row">
               <p class="cust-name">${escapeHtml(p.name)}</p>
               <span class="status-badge ${status}">${statusLabel(status)}</span>
+              ${p.movedToPartner ? `<span class="moved-tag">${escapeHtml(s.tagMovedPartner)}</span>` : ""}
+              ${p.movedToCustomer ? `<span class="moved-tag">${escapeHtml(s.tagMovedCustomer)}</span>` : ""}
               ${p.notes ? `<span class="notes-dot" title="${escapeAttr(p.notes)}">📝</span>` : ""}
             </div>
             ${p.phone ? `<p class="cust-meta">${escapeHtml(p.phone)}</p>` : ""}
@@ -6165,6 +6174,11 @@ function openProspectDetailModal(id) {
   const badge = document.getElementById("prospectDetailStatusBadge");
   badge.textContent = statusLabel(status);
   badge.className = `status-badge ${status}`;
+
+  const mvC = document.getElementById("moveProspectToCustomerBtn");
+  const mvP = document.getElementById("moveProspectToPartnerBtn");
+  mvC.disabled = !!p.movedToCustomer; mvC.textContent = p.movedToCustomer ? s.movedDoneCustomer : s.moveToCustomerLabel;
+  mvP.disabled = !!p.movedToPartner; mvP.textContent = p.movedToPartner ? s.movedDonePartner : s.moveToPartnerLabel;
 
   document.getElementById("prospectDetailOppDateLine").textContent = p.oppDate
     ? s.prospectDetailOppDateLabel(p.oppDate)
@@ -8540,6 +8554,9 @@ deleteCustomerBtn.addEventListener("click", async () => {
    更新通知(信封图标):以后每次有新功能,在 APP_UPDATES 最上面加一条(id 要比之前的大)
    ============================================================ */
 const APP_UPDATES = [
+  { id: 22, date: "2026-12-12",
+    zh: ["从 OPP 转到 ABO / 顾客,OPP 里继续保留", "在 OPP 详情按「移到 ABO」或「移到顾客」后,这位会复制过去,OPP 名单里继续保留并标上「已转 ABO / 已转顾客」,OPP 数字不会减少。已转的按钮会变灰,不会重复转。"],
+    en: ["Sending OPP contacts to ABO / Customers keeps them in OPP", "Using “Move to ABO” or “Move to Customers” on an OPP contact now copies them over. They stay in your OPP list with a “→ ABO / → Customer” tag, so your OPP numbers do not drop. The button turns grey once sent."] },
   { id: 21, date: "2026-12-12",
     zh: ["更新通知可以逐条阅读", "现在每条通知只显示标题,没读过的有红点。点开一条才算已读,信封上的数字也会跟着减少,还可以点进去看完整内容。"],
     en: ["Read updates one by one", "Each update now shows just its title, with a red dot if unread. Tap one to read it in full; only then is it marked as read and the number on the envelope goes down."] },
@@ -10019,7 +10036,8 @@ async function moveRecord(sourceType, id, targetType) {
   const sourceList = sourceType === "customer" ? customers : sourceType === "prospect" ? prospects : partners;
   const record = sourceList.find(x => x.id === id);
   if (!record) return;
-  if (!confirm(s.moveConfirm(record.name, moveTargetLabel(targetType)))) return;
+  const keepSource = sourceType === "prospect" && (targetType === "customer" || targetType === "partner");
+  if (!confirm(keepSource ? s.copyConfirm(record.name, moveTargetLabel(targetType)) : s.moveConfirm(record.name, moveTargetLabel(targetType)))) return;
 
   const shared = {
     name: record.name,
@@ -10042,6 +10060,27 @@ async function moveRecord(sourceType, id, targetType) {
       return;
     }
     const saved = await createRes.json();
+    if (keepSource) {
+      // OPP 名单继续保留这位,只做记号
+      const flag = targetType === "customer" ? { movedToCustomer: true } : { movedToPartner: true };
+      const upRes = await fetch(`${moveApiFor("prospect")}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...record, ...flag }),
+      });
+      if (upRes.ok) {
+        const updated = await upRes.json();
+        prospects = prospects.map(x => x.id === id ? updated : x);
+      } else {
+        Object.assign(record, flag);
+      }
+      if (targetType === "customer") customers.push(saved); else partners.push(saved);
+      closeProspectDetailModal();
+      render();
+      renderProspects();
+      renderPartners();
+      return;
+    }
     await fetch(`${moveApiFor(sourceType)}/${id}`, { method: "DELETE" });
 
     if (sourceType === "customer") { customers = customers.filter(x => x.id !== id); closeDetailModal(); }
