@@ -8021,6 +8021,12 @@ function receiptFromSource(src) {
   return buildReceiptData(c.name, c.phone, p.date, { ...p, legacy: !(Array.isArray(p.items) && p.items.length > 0) });
 }
 
+function retailInfo(total) {
+  total = Math.round((total || 0) * 100) / 100;
+  if (total <= 0) return null;
+  const retail = Math.round(total / 0.8 * 100) / 100;
+  return { retail, save: Math.round((retail - total) * 100) / 100 };
+}
 function receiptText(r) {
   const lines = [`🧾 *Receipt*`, `*${r.name || ""}*`.replace("**", ""), r.date ? formatOrderDate(r.date) : "", ""];
   if (r.items.length) {
@@ -8032,7 +8038,8 @@ function receiptText(r) {
     r.legacyLines.forEach(l => lines.push(l));
   }
   lines.push("");
-  if (r.discount > 0) lines.push(`Discount: -RM${fmtMoney(r.discount)}`);
+  const ri = retailInfo(r.total);
+  if (ri) { lines.push(`Retail Price: ~RM${fmtMoney(ri.retail)}~`); lines.push(`Discount: -RM${fmtMoney(ri.save)}`); }
   lines.push(`*Total: RM${fmtMoney(r.total)}*`);
   const bank = (dashboardData.bankDetails || "").trim();
   if (bank) { lines.push(""); lines.push("*Bank Details*"); lines.push(bank); }
@@ -8093,13 +8100,13 @@ function drawReceiptCanvas(r, qrImgs) {
   const rowsH = rows.reduce((a, row) => a + Math.max(1, row.lines.length) * 20 + 14, 0);
   const bankText = (dashboardData.bankDetails || "").trim();
   const two = qrImgs.length >= 2;
-  const QR = two ? 84 : 96, qrW = (qrImgs.length === 1) ? QR + 14 : 0;
+  const QR = two ? 84 : 96, qrW = qrImgs.length ? qrImgs.slice(0, 2).length * (QR + 12) + 2 : 0;
   measure.font = `12px ${font}`;
   const bankLines = bankText ? wrapCanvasText(measure, bankText, W - PAD * 2 - qrW) : [];
   const bankH = bankLines.length ? 16 + bankLines.length * 18 : 0;
-  const footBlockH = two ? QR + (bankH ? 12 + bankH : 0) : Math.max(qrImgs.length ? QR : 0, bankH);
+  const footBlockH = Math.max(qrImgs.length ? QR : 0, bankH);
   const footH = footBlockH ? 22 + 20 + footBlockH + 8 : 0;
-  const H = 28 + 30 + 22 + 36 + 26 + (r.items.length ? 26 : 8) + rowsH + 22 + (r.discount > 0 ? 28 : 0) + 44 + 8 + footH;
+  const H = 28 + 30 + 22 + 36 + 26 + (r.items.length ? 26 : 8) + rowsH + 22 + (retailInfo(r.total) ? 28 * 2 + 30 : 0) + 44 + 8 + footH;
   const cv = document.createElement("canvas");
   cv.width = W * SC; cv.height = H * SC;
   const ctx = cv.getContext("2d");
@@ -8137,13 +8144,29 @@ function drawReceiptCanvas(r, qrImgs) {
     y += (Math.max(1, row.lines.length) - 1) * 20 + 14;
   });
   y += 4; dash(); y += 24;
-  if (r.discount > 0) {
-    ctx.fillStyle = "#888"; ctx.font = `13px ${font}`; ctx.textAlign = "left"; ctx.fillText("Discount", PAD, y);
-    ctx.textAlign = "right"; ctx.fillText(`-RM${fmtMoney(r.discount)}`, W - PAD, y);
+  const ri = retailInfo(r.total);
+  if (ri) {
+    ctx.font = `14px ${font}`; ctx.fillStyle = "#999"; ctx.textAlign = "left"; ctx.fillText("Retail Price", PAD, y);
+    const rt = `RM${fmtMoney(ri.retail)}`;
+    ctx.textAlign = "right"; ctx.fillText(rt, W - PAD, y);
+    const tw = ctx.measureText(rt).width;
+    ctx.strokeStyle = "#999"; ctx.lineWidth = 1.2; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(W - PAD - tw, y - 4); ctx.lineTo(W - PAD, y - 4); ctx.stroke();
+    y += 28;
+    ctx.font = `700 14px ${font}`; ctx.fillStyle = "#2e9d57"; ctx.textAlign = "left"; ctx.fillText("Discount", PAD, y);
+    ctx.textAlign = "right"; ctx.fillText(`- RM${fmtMoney(ri.save)}`, W - PAD, y);
     y += 28;
   }
   ctx.fillStyle = "#2b2230"; ctx.font = `800 18px ${font}`; ctx.textAlign = "left"; ctx.fillText("Total", PAD, y + 6);
   ctx.fillStyle = accent; ctx.textAlign = "right"; ctx.fillText(`RM${fmtMoney(r.total)}`, W - PAD, y + 6);
+  if (ri) {
+    const label = `You saved RM${fmtMoney(ri.save)} (20% OFF)`;
+    ctx.font = `700 12px ${font}`;
+    const bw = ctx.measureText(label).width + 24, bx = (W - bw) / 2, by = y + 22;
+    ctx.fillStyle = "#e8f6ee"; ctx.beginPath(); ctx.roundRect(bx, by, bw, 22, 11); ctx.fill();
+    ctx.fillStyle = "#2e9d57"; ctx.textAlign = "center"; ctx.fillText(label, W / 2, by + 15);
+    y += 30;
+  }
   if (footBlockH) {
     y += 6 + 22; dash(); y += 20;
     qrImgs.slice(0, 2).forEach((qrImg, idx) => {
@@ -8154,8 +8177,8 @@ function drawReceiptCanvas(r, qrImgs) {
       ctx.drawImage(qrImg, qx + (QR - iw) / 2, y + (QR - ih) / 2, iw, ih);
     });
     if (bankLines.length) {
-      const tx = two ? PAD : PAD + qrW;
-      const ty = two ? y + QR + 12 : y;
+      const tx = PAD + qrW;
+      const ty = y;
       ctx.textAlign = "left"; ctx.fillStyle = "#999"; ctx.font = `700 10px ${font}`;
       ctx.fillText("BANK DETAILS", tx, ty + 10);
       ctx.fillStyle = "#444"; ctx.font = `12px ${font}`;
