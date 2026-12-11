@@ -2095,6 +2095,18 @@
   .downline-switcher-select-wrap select { border: 1px solid var(--gold-line); border-radius: 16px; }
   .downline-switcher-select-wrap select:focus { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
   .downline-switcher-icon { color: var(--gold); }
+
+  .upd-item-click { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .upd-item-click:active { background: var(--gold-soft); }
+  .upd-item-main { flex: 1; min-width: 0; }
+  .upd-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: transparent; }
+  .upd-dot.on { background: #e5484d; box-shadow: 0 0 6px rgba(229,72,77,.6); }
+  .upd-title.read { font-weight: 500; color: var(--muted); }
+  .upd-chev { color: var(--muted-light); font-size: 20px; flex: none; }
+  .upd-back { background: none; border: none; color: var(--gold); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; padding: 2px 4px; }
+  .upd-detail { padding: 16px 20px 22px; }
+  .upd-detail-title { font-size: 18px; font-weight: 800; margin: 4px 0 12px; line-height: 1.35; }
+  .upd-detail-body { font-size: 14px; line-height: 1.75; color: var(--text); opacity: .88; }
 </style>
 </head>
 <body>
@@ -8580,9 +8592,13 @@ const APP_UPDATES = [
 ];
 
 function latestUpdateId() { return APP_UPDATES.reduce((m, u) => Math.max(m, u.id), 0); }
-function unreadUpdateCount() {
+let sessionReadUpdates = new Set();
+function isUpdateRead(u) {
   const seen = parseInt(prefs.lastSeenUpdate, 10) || 0;
-  return APP_UPDATES.filter(u => u.id > seen).length;
+  return u.id <= seen || (Array.isArray(prefs.readUpdates) && prefs.readUpdates.includes(u.id)) || sessionReadUpdates.has(u.id);
+}
+function unreadUpdateCount() {
+  return APP_UPDATES.filter(u => !isUpdateRead(u)).length;
 }
 function refreshUpdatesBadge() {
   const el = document.getElementById("updatesBadge");
@@ -8591,30 +8607,54 @@ function refreshUpdatesBadge() {
   el.textContent = n > 9 ? "9+" : String(n);
   el.classList.toggle("show", n > 0);
 }
+function markUpdateRead(id) {
+  sessionReadUpdates.add(id);
+  // 查看下线资料时不保存,以免改到别人的设定
+  if (!viewingAsUser) {
+    if (!Array.isArray(prefs.readUpdates)) prefs.readUpdates = [];
+    if (!prefs.readUpdates.includes(id)) { prefs.readUpdates.push(id); savePrefs(); }
+  }
+  refreshUpdatesBadge();
+}
 
 function openUpdatesPanel() {
   const en = prefs.lang === "en";
-  const seen = parseInt(prefs.lastSeenUpdate, 10) || 0;
   document.querySelectorAll(".upd-overlay").forEach(el => el.remove());
   const ov = document.createElement("div");
   ov.className = "upd-overlay";
-  ov.innerHTML = `<div class="upd-card">
-    <div class="upd-head"><span>${en ? "What's New" : "更新通知"}</span><button type="button" class="upd-close" aria-label="Close">×</button></div>
-    <div class="upd-list">${APP_UPDATES.map(u => {
-      const [title, desc] = en ? u.en : u.zh;
-      return `<div class="upd-item"><div class="upd-date">${escapeHtml(u.date)}</div>
-        <div class="upd-title">${escapeHtml(title)}${u.id > seen ? '<span class="upd-new">NEW</span>' : ""}</div>
-        <div class="upd-desc">${escapeHtml(desc)}</div></div>`;
-    }).join("")}</div></div>`;
+  const card = document.createElement("div");
+  card.className = "upd-card";
+  ov.appendChild(card);
+  const renderList = () => {
+    card.innerHTML = `<div class="upd-head"><span>${en ? "What's New" : "更新通知"}</span><button type="button" class="upd-close" aria-label="Close">×</button></div>
+      <div class="upd-list">${APP_UPDATES.map(u => {
+        const [title] = en ? u.en : u.zh;
+        const unread = !isUpdateRead(u);
+        return `<div class="upd-item upd-item-click" data-id="${u.id}">
+          <span class="upd-dot${unread ? " on" : ""}"></span>
+          <div class="upd-item-main"><div class="upd-date">${escapeHtml(u.date)}</div>
+          <div class="upd-title${unread ? "" : " read"}">${escapeHtml(title)}</div></div>
+          <span class="upd-chev">›</span></div>`;
+      }).join("")}</div>`;
+  };
+  const renderDetail = (u) => {
+    const [title, desc] = en ? u.en : u.zh;
+    card.innerHTML = `<div class="upd-head"><button type="button" class="upd-back" aria-label="Back">‹ ${en ? "Back" : "返回"}</button><button type="button" class="upd-close" aria-label="Close">×</button></div>
+      <div class="upd-list upd-detail"><div class="upd-date">${escapeHtml(u.date)}</div>
+        <div class="upd-detail-title">${escapeHtml(title)}</div>
+        <div class="upd-detail-body">${escapeHtml(desc)}</div></div>`;
+  };
+  renderList();
   ov.addEventListener("click", (e) => {
-    if (e.target === ov || e.target.classList.contains("upd-close")) ov.remove();
+    if (e.target === ov || e.target.classList.contains("upd-close")) { ov.remove(); return; }
+    if (e.target.closest(".upd-back")) { renderList(); return; }
+    const item = e.target.closest(".upd-item-click");
+    if (item) {
+      const u = APP_UPDATES.find(x => x.id === parseInt(item.dataset.id, 10));
+      if (u) { markUpdateRead(u.id); renderDetail(u); }
+    }
   });
   document.body.appendChild(ov);
-  // 打开就算已读(查看下线资料时不保存,以免改到别人的设定)
-  if (!viewingAsUser && seen < latestUpdateId()) {
-    prefs.lastSeenUpdate = latestUpdateId();
-    savePrefs();
-  }
   refreshUpdatesBadge();
 }
 
