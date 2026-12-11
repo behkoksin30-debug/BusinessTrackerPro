@@ -1361,12 +1361,14 @@ function readDashboard(username) {
       appTitle: (parsed.appTitle || "").toString(),
       appSubtitle: (parsed.appSubtitle || "").toString(),
       customIcon: (parsed.customIcon || "").toString(),
+      bankDetails: (parsed.bankDetails || "").toString().slice(0, 500),
+      qrImage: (parsed.qrImage || "").toString(),
     };
   } catch (e) {
     return {
       poster: "", posterType: "image", posterX: 0.5, posterY: 0.5, posterScale: 1,
       posterImage: "", posterImageX: 0.5, posterImageY: 0.5, posterImageScale: 1,
-      posterVideo: "", tagline: "", announcement: "", appTitle: "", appSubtitle: "", customIcon: "",
+      posterVideo: "", tagline: "", announcement: "", appTitle: "", appSubtitle: "", customIcon: "", bankDetails: "", qrImage: "",
     };
   }
 }
@@ -1389,6 +1391,8 @@ function writeDashboard(username, data) {
     appTitle: (data.appTitle || "").toString().trim().slice(0, 60),
     appSubtitle: (data.appSubtitle || "").toString().trim().slice(0, 120),
     customIcon: (data.customIcon || "").toString(),
+    bankDetails: (data.bankDetails || "").toString().trim().slice(0, 500),
+    qrImage: (data.qrImage || "").toString().slice(0, 1500000),
   };
   fs.writeFileSync(userFilePath(username, "dashboard.json"), JSON.stringify(safe, null, 2), "utf-8");
   return safe;
