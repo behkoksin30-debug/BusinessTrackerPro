@@ -2074,6 +2074,21 @@
   .list-controls .search-input, .list-controls .sort-select { border-radius: 14px; }
   .row { border-radius: 20px; }
   .avatar { background: color-mix(in srgb, var(--gold) 12%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
+
+  /* date range: gold calendar icon on the left, whole field opens the picker */
+  .business-source-date-range input[type="date"] {
+    position: relative;
+    max-width: 136px;
+    padding: 6px 8px 6px 28px;
+    border-radius: 10px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0a04b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='5' width='18' height='16' rx='3'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>");
+    background-repeat: no-repeat;
+    background-position: 8px center;
+    background-size: 15px 15px;
+  }
+  .business-source-date-range input[type="date"]::-webkit-calendar-picker-indicator {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; margin: 0;
+  }
 </style>
 </head>
 <body>
