@@ -2116,6 +2116,11 @@
   .opp-stat-month-select::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; margin: 0; }
   .opp-stat-month-select::-webkit-datetime-edit { padding: 0; }
   .opp-stat-month-select::-webkit-datetime-edit-fields-wrapper { padding: 0; justify-content: center; }
+
+  .month-wrap { position: relative; width: 100%; display: flex; justify-content: center; align-items: center; min-height: 14px; }
+  .month-label { font-size: 10px; font-weight: 700; color: var(--gold); white-space: nowrap; pointer-events: none; }
+  .month-label::after { content: " ▾"; opacity: .7; }
+  .month-wrap .opp-stat-month-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
 </style>
 </head>
 <body>
@@ -2488,7 +2493,7 @@
           <span class="opp-stat-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
           <div class="stat-number-row" id="customerStatsMonthNum"></div>
           <span class="opp-stat-label" id="customerStatsMonthLabel"></span>
-          <input type="month" class="opp-stat-month-select" id="customerStatsMonthSelect" onclick="event.stopPropagation()" />
+          <div class="month-wrap"><span class="month-label" id="customerStatsMonthText"></span><input type="month" class="opp-stat-month-select" id="customerStatsMonthSelect" onclick="event.stopPropagation()" /></div>
           <div class="opp-stat-indicator" id="customerStatsMonthIndicator"></div>
         </div>
         <div class="opp-stat-chip opp-stat-chip-editable" onclick="editCustomerGoal('total')">
@@ -5294,6 +5299,12 @@ function render() {
     const monthSelectEl = document.getElementById("customerStatsMonthSelect");
     if (monthSelectEl && document.activeElement !== monthSelectEl) {
       monthSelectEl.value = selectedMonthKey;
+    }
+    {
+      const lab = document.getElementById("customerStatsMonthText");
+      const [yy, mm] = selectedMonthKey.split("-").map(Number);
+      const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      if (lab && yy && mm) lab.textContent = `${names[mm - 1]} ${String(yy).slice(-2)}`;
     }
     const sumAmount = (list) => list.reduce((sum, p) => {
       const n = parsePurchaseAmount(p.amount);
